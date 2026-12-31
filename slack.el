@@ -79,6 +79,7 @@
 (require 'slack-dialog-edit-element-buffer)
 
 (require 'slack-websocket)
+(require 'slack-workspace)
 (require 'slack-request)
 (require 'slack-auth-extract)
 (require 'slack-usergroup)

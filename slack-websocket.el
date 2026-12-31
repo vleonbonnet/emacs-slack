@@ -1067,6 +1067,19 @@ Set RECONNECT-P when the opening follows a reconnection."
     (slack-maybe-start-presence-timer team)
     ))
 
+(defun slack-team-connection-state (team)
+  "Return `connected' or `connecting' for TEAM, or nil when it is idle."
+  (let ((ws (and (slot-boundp team 'ws) (oref team ws))))
+    (cl-flet ((running-p (timer)
+                (and (timerp timer) (memq timer timer-list))))
+      (cond ((and ws (oref ws connected)) 'connected)
+            ((or (slack-request-pending-p (oref team authorize-request))
+                 (and ws
+                      (or (websocket-openp (oref ws conn))
+                          (running-p (oref ws connect-timeout-timer))
+                          (running-p (oref ws reconnect-timer)))))
+             'connecting)))))
+
 (defcustom slack-drop-team-on-invalid-auth nil
   "Whether to forget a team whose credentials Slack refuses.
 The team leaves this session: it is not started again, asked for or
