@@ -33,6 +33,17 @@
 (require 'dash)
 (require 's)
 
+(defconst slack--directory
+  (file-name-directory (or load-file-name buffer-file-name default-directory))
+  "Directory of the libraries of this package.")
+
+(defun slack-program (name)
+  "Return the file of NAME, a program this package ships in its bin directory."
+  (let ((file (expand-file-name (concat "bin/" name) slack--directory)))
+    (unless (file-readable-p file)
+      (error "emacs-slack is installed without its program %s" file))
+    file))
+
 (defvar slack-completing-read-function #'completing-read
   "Function used to read a value from the minibuffer.
 It is called with the same arguments as `completing-read'; set it to

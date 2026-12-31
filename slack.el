@@ -166,10 +166,11 @@ When `never', never display typing indicator."
   :group 'slack)
 
 (defcustom slack-refresh-token-instructions "
-Automatic refresh (Slack desktop app or Chrome installed and signed in):
-run `M-x slack-refresh-token' again after dismissing this buffer; it
-extracts the token and cookie from the local client stores and may
-have succeeded this time.
+No credentials for this team were found in the Slack desktop app or Chrome.
+
+Automatic refresh: sign in to the team in the Slack desktop app, or in Chrome,
+then run `M-x slack-refresh-token' again after dismissing this buffer; it
+extracts the token and cookie from the local client stores.
 
 Manual refresh:
 Using Chrome, open and sign into the slack customization page, e.g. https://my.slack.com/customize

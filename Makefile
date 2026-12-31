@@ -66,6 +66,9 @@ reload:
 
 test:
 	@$(EMACS_BATCH) -l ./test/run-test.el
+	@if command -v python3 >/dev/null; then \
+	   python3 -B -m unittest discover -s test; \
+	 else echo "No python3; skipping the tests of the programs in bin."; fi
 
 check: install compile test
 
