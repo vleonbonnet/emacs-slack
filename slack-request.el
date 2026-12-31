@@ -129,6 +129,13 @@ name=value segments (e.g. dbd) are sent as they are."
        (equal (oref this params)
               (oref other params))))
 
+(defun slack-request-pending-p (request)
+  "Return non-nil when REQUEST, a `slack-request-request', awaits its response.
+A request to be sent again later has no response yet."
+  (and request
+       (let ((response (oref request response)))
+         (not (and response (request-response-done-p response))))))
+
 (cl-defmethod slack-request-retry-request ((req slack-request-request) retry-after)
   (oset req execute-at (+ retry-after (time-to-seconds)))
   (oset req retry-count (1+ (oref req retry-count)))

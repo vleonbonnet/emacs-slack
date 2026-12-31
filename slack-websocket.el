@@ -1026,7 +1026,7 @@ Set RECONNECT-P when the opening follows a reconnection."
 
 (defun slack-authorize (team &optional error-callback success-callback)
   (let ((authorize-request (oref team authorize-request)))
-    (if (and authorize-request (not (request-response-done-p authorize-request)))
+    (if (slack-request-pending-p authorize-request)
         (slack-log "Authorize Already Requested" team)
       (cl-labels
           ((on-error (&key error-thrown symbol-status response data)
