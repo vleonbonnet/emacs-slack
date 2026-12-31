@@ -3,6 +3,49 @@
 
 All notable changes to this project will be documented in this file.
 
+* 0.0.5.1 (fork)
+
+What the fork adds to 0.0.5.  =FORK.org= explains each feature, its options and its reasons.
+
+** Added
+
+- ~slack-workspaces~ and ~slack-register-workspaces~ register the teams of one list again without closing those that did not change, and ~slack-rebuild-teams~ makes them anew after a class changed.
+- =slack-pass.el= reads the credentials of a workspace from password-store and saves the refreshed ones.  ~slack-refresh-workspace~ refreshes a workspace by its name.
+- ~slack-workspace-emoji-mode~ shows and picks the emoji of a workspace without downloading them all.  ~slack-emoji-firefox-import~ copies their images from the cache of Firefox.
+- ~slack-dispatch~, a menu of commands with the unread counts, and =slack-unread.el=, which asks for those of threads and activity.
+- ~slack-relative-time-mode~ shows when messages were sent as =3h ago=.
+- ~slack-browse-url-mode~ opens in emacs-slack the Slack links followed anywhere in Emacs.  =slack-url.el= reads such links, and exports those of Org, without the rest of emacs-slack.
+- ~slack-org-capture~ captures a message and the selected conversation with Org.
+- ~slack-navigation-mode~ moves between links and messages with =M-n= and =M-p=.
+- ~slack-buffer-mark-read~ marks a whole conversation or thread as read.
+- ~slack-keep-deleted-messages~ keeps deleted messages in view, struck through.
+- Alerts name their conversation: ~slack-alert-per-conversation~, ~slack-alert-shown-functions~ and ~slack-alert-permalink~.
+- ~slack-download-limit~ limits the downloads from Slack, and ~slack-download-stats~ shows their number.
+- ~slack-drop-team-on-invalid-auth~, ~slack-log-entry-max~, ~slack-log-buffer-max~, ~slack-log-hide-buffers~ and ~slack-log-mark-requests~.
+
+** Changed
+
+- The =transient= package is required.
+- A websocket send that blocks Emacs for ~slack-websocket-send-timeout~ seconds ends its connection, and the team reconnects.
+- Sent websocket events are logged only with =:websocket-event-log-enabled=, as those received.
+- The presence of users is asked for once for a websocket, no longer after every pong.
+- ~slack-all-threads~ takes a team, and can show the unread threads only.
+
+** Fixed
+
+- ~slack-refresh-token~ could give a team the token of another workspace that the same client is signed in to.
+- A team was not found by its ID after its token changed, so none of its conversations opened.
+- A second ~slack-start~ during an authorization failed with =wrong-type-argument=.
+- Null notification preferences, an empty answer of =conversations.info= and null blocks in a message signaled errors.
+- A reply marked its channel unread.
+- The first message of a thread kept its old reactions, text and reply count in its thread buffer.
+- A room that was left still counted as unread, and a first direct message did not.
+- A room could get a second buffer after a restart.
+- The all-threads buffer failed on a thread of an unknown channel, and neither opened a thread from a reply nor took a reaction.
+- The activity feed showed an error for an unknown channel, and an empty line for the message of a bot.
+- Old Org links open the thread of a reply, and export as web addresses for a team that is not connected.
+- Moving to a message failed when emojify showed one of its emoji as text.
+
 * 0.0.5 (unreleased)
 
 ** Added

@@ -1,0 +1,159 @@
+#+TITLE: What this fork adds to emacs-slack
+#+OPTIONS: ^:nil
+
+This is a fork of [[https://github.com/emacs-slack/emacs-slack][emacs-slack]].  Each feature or fix is one commit with its tests, so that a merge of upstream meets few conflicts and a commit can be proposed upstream alone.  Its version is the one of upstream with a fourth number, such as 0.0.5.1.
+
+Fixes are always on.  A behavior that not every user wants has an option or a mode, and is off by default, as upstream.
+
+* Installation
+
+The recipe must take the =bin= directory, which holds two Python programs:
+
+#+begin_src elisp
+  (use-package slack
+    :ensure (:host github :repo "vleonbonnet/emacs-slack" :files (:defaults "bin")))
+#+end_src
+
+A machine without emacs-slack can install =slack-url.el= alone, with =:files ("slack-url.el")=.  It needs only Emacs, tells what a Slack link points to, and exports the Org links to Slack.
+
+* Workspaces and credentials
+
+** Workspaces from one option
+
+~slack-workspaces~ names each workspace, with its team ID, its domain and where its credentials are.  ~slack-workspace-settings~ holds the options of ~slack-register-team~ that all of them share.  ~slack-register-workspaces~ registers them all, and one that fails shows a warning and stops no other.
+
+Registering again keeps a team whose credentials did not change, with its connection and buffers.  A team that is replaced is retired first: its websocket closes for good, its timers stop and its pending authorization is dropped.  Otherwise they would connect the new team, which has the same ID.  Its buffers are killed too.  emacs-slack fetches history only when it finds no buffer, so a buffer of the old team would miss what arrived in between.
+
+~slack-rebuild-teams~ makes every team anew, and starts those that were active.  emacs-slack keeps rooms, users and messages in objects of its classes, which loading a newer version does not rebuild.  Run it after an update that changes the slots of a class.
+
+** Credentials in password-store
+
+=slack-pass.el= reads the credentials of a workspace from its password-store entry, with the fields =token= and =enterprise-token=.  ~slack-pass-session-entry~ names the entry whose =cookie= field all workspaces share.  Another store takes a function in ~slack-workspace-credentials-function~.
+
+Set ~slack-refresh-token-credentials-function~ to ~slack-pass-save-credentials~ to save what ~slack-refresh-token~ finds.  The secrets go to =bin/slack-credentials.py= on its standard input, since other processes can read a command line.  The program keeps the other fields of each entry, and puts both entries back when a write fails.  ~slack-refresh-workspace~ refreshes a workspace by its name.
+
+** The right credentials for a team
+
+A client signed in to several workspaces holds a token of each.  ~slack-refresh-token~ took the first live token and the first organization token, which could be those of another workspace.  It now takes the token of the current team, and the one of the organization that =auth.test= reports for it.
+
+** Refused credentials
+
+With ~slack-drop-team-on-invalid-auth~, a team whose credentials Slack refuses leaves the session.  Commands then stop asking for it and starting it.
+
+* Connection
+
+** A send that blocks
+
+A websocket send waits inside ~process-send-string~ while its socket takes no data.  Emacs reads no input in that wait, though its timers run.  On a slow path, with round trips of 1.6 seconds, pings froze Emacs for up to three minutes.  After ~slack-websocket-send-timeout~ seconds the connection is deleted, which ends the send with an error, and the team reconnects.  Deleting it, rather than throwing out of the wait, leaves alone the timer that may run inside.
+
+emacs-slack filled that socket itself.  After every pong it asked for the presence of up to 499 users and subscribed to it, about 14 KB every ten seconds.  This now happens once for a websocket, and again when the users change.
+
+** Logs
+
+A failed request logs its whole response.  In one case, 24 timeouts of the lists of users and groups wrote 37 MB in ten minutes.
+
+- ~slack-log-entry-max~ limits the characters of an entry, and ~slack-log-buffer-max~ those of the log buffer.
+- ~slack-log-hide-buffers~ gives the log buffers names that buffer lists leave out.
+- Sent websocket events are logged only with =:websocket-event-log-enabled=, as those received.
+- ~slack-log-mark-requests~ logs in =*slack-mark-log*= what marks a conversation as read, and which calls led there.
+
+* Downloads
+
+** Limit
+
+Every avatar, thumbnail and block image is fetched by a =curl= process of its own.  Slack can take a burst of some fifty in two seconds for scraping, and sign the user out.  ~slack-download-limit~ is the number of downloads from Slack allowed in ~slack-download-limit-window~ seconds.  Those past it are dropped, and the image appears when its message is drawn again later.  Other hosts have no limit.  ~slack-download-stats~ shows the use of the limits.
+
+* Workspace emoji
+
+Upstream's ~slack-buffer-emojify~ downloads the image of every emoji of the workspace, 200 processes every ten seconds.  A large workspace has tens of thousands.  ~slack-workspace-emoji-mode~ refuses that download, for the reason given above, and shows the emoji another way.  Turn on ~emojify-mode~ in the Slack buffers, with their hooks, and leave ~slack-buffer-emojify~ nil.
+
+** Names
+
+One =emoji.list= request gives the names, about 2 MB for a large workspace.  They are saved, and asked for again after ~slack-emoji-list-max-age~.  Events of Slack keep them current in between, and an event of an unknown kind makes them old.  ~slack-workspace-emoji-refresh~ asks for them now.
+
+The standard emoji come from the emoji-data project, whose names Slack uses, and are fetched again after ~slack-emoji-list-standard-max-age~.  One for which emojify has an image keeps it.  The others show as text, in the emoji font of the system, with the skin tone that Slack writes after the name.
+
+** Images
+
+An image is saved under the hash of its address.  Slack changes the address with the image, so a saved one is never old and never fetched twice.  Missing images come from one queue, which runs one download at a time, ~slack-emoji-image-gap~ seconds apart:
+
+- For emoji that messages show, the last seen first, at most ~slack-emoji-image-auto-limit~ in ~slack-emoji-image-window~ seconds.
+- For emoji that the user picks, or asks for with ~slack-workspace-emoji-download~, before the others and at most ~slack-emoji-image-demand-limit~.
+
+These limits are apart from ~slack-download-limit~.  The record of downloads is on disk, so restarting Emacs does not reset them.  An image that failed is not fetched again by itself for a day.
+
+** Images from Firefox
+
+Firefox, signed in to Slack, keeps the images it shows in its cache under the same addresses.  ~slack-emoji-firefox-import~ copies those that are missing, and asks nothing from Slack.  It also runs once in a session, and after each new list.  ~slack-emoji-firefox-browse~ opens the page of the emoji, where scrolling loads the images, and copies them over the next twenty minutes, since the cache keeps only about a gigabyte.  This needs Python 3.
+
+** Picker
+
+With the mode on, ~slack-select-emoji~ offers the emoji of the workspace and the standard ones, each with its image or its text before its name.  These are in an ~affixation-function~, because completion interfaces such as Vertico show candidates in overlays, where emojify does not look.  Showing a list fetches no image.
+
+** emojify
+
+The mode adds advice to emojify, and removes it when it is turned off:
+
+- An emoji that emojify does not know is looked up in the lists above.
+- Names may have an apostrophe, and a skin tone after them.
+- An emoji without an image shows as text.
+- emojify took the text of such an emoji for an image, and failed with =wrong-type-argument= when it updated its background or its size.
+
+The files are in ~slack-emoji-store-directory~.
+
+* Conversations
+
+** Relative times
+
+~slack-relative-time-mode~ shows when messages were sent, and when a thread got its last reply, as =3h ago= or =Tuesday at 9:15 AM=.  A timer updates them every ~slack-relative-time-refresh-interval~ seconds.  Each time carries its value as a text property, so an update rewrites only the texts that changed.  Other lui buffers keep their own time stamps.
+
+** Deleted messages
+
+With ~slack-keep-deleted-messages~, a message deleted while it is loaded stays, struck through, with the time of its deletion.  Slack no longer serves it, and opening a conversation fetches its history again, so deleted messages are also kept apart for the session.  Every fetch that covers one puts it back.
+
+** Marking as read
+
+~slack-buffer-mark-read~ marks the whole conversation or thread as read, wherever point is.
+
+** Moving
+
+~slack-navigation-mode~ moves between links and messages with =M-n= and =M-p=.  Add it to ~slack-mode-hook~ for conversations, and to ~slack-buffer-mode-hook~ for threads and lists.  These keys must be those of a minor mode: the names of users have a =local-map= in their text, which hides the map of the major mode.
+
+** Fixes
+
+- The first message of a thread shows its new reactions, edits and reply count in its thread buffer.  Thread buffers were updated for replies alone, and ~lui-replace~ stops before the message at the start of a buffer.
+- A reply no longer marks its channel unread.  Slack sends the first message of the thread again with its new reply count, and that was taken for a new message.
+- A room that was left no longer counts as unread, and a first direct message does.
+- A room has one buffer after a restart, even when its first one could not be killed.
+- The all-threads buffer shows threads of unknown channels, opens a thread from any of its replies, and takes reactions.
+- The activity feed shows items of unknown channels and the messages of bots.
+
+* Menu and unread counts
+
+~slack-dispatch~ is a menu of the main commands, with the unread rooms, direct messages, threads and activity next to them.  Its filters restrict it to what is unread, and to one team.
+
+Slack pushes no unread counts for threads and activity, so =slack-unread.el= asks for them when the menu opens.  With ~slack-unread-refresh-on-replies~, a reply in any thread also asks for those of threads, ~slack-unread-refresh-delay~ seconds after the last one.  Only teams with =:modeline-enabled= are asked.  ~slack-unread-thread-count~ and ~slack-unread-activity-count~ return the counts for a modeline of your own, and ~slack-unread-change-hook~ runs when they arrive.
+
+* Links
+
+** Slack links open in Emacs
+
+With ~slack-browse-url-mode~, the Slack links followed anywhere in Emacs open in emacs-slack.  A link whose workspace is not connected starts it, and opens once it connects or goes to the browser after ~slack-browse-url-connect-timeout~ seconds.  The commands that ask for an external browser still reach it.
+
+emacs-slack itself falls back on ~browse-url~ for a message that it cannot show.  That fallback asks for the external browser, since the link would otherwise come straight back.
+
+** Org
+
+~slack-url-org-setup~ makes the =emacs-slack:= and =slack:= links of Org export as web addresses.  With a non-nil argument they also open in the browser, for a machine without emacs-slack.  Links in the older format =TEAM&ROOM&ts:TS= still work, also those with the thread in =thread_ts:=.
+
+~slack-org-capture~ captures the message at point, with the template of ~slack-org-capture-key~.  Its link is described without the text of the line.  ~slack-org-capture-text~ holds the selected messages for the template.
+
+* Alerts
+
+An alert carries its conversation, which is a room or a thread, as its =:id= and in its =:data=.
+
+- With ~slack-alert-per-conversation~, a new alert replaces the one of the same conversation.
+- ~slack-alert-shown-functions~ run after each alert, with its ID and a function that tells whether the conversation is seen.  Use them to close a notification.
+- ~slack-alert-permalink~ returns the link to the message of an alert, for a click on it.
+
+The alert of a deleted message names its conversation too.
