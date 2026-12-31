@@ -397,10 +397,27 @@ the buffer in place would be more work than starting over."
             (string< prev-latest latest))
         (setq prev-latest latest))))
 
+(defun slack-message-buffer--lost (room team)
+  "Return the live message buffer of ROOM in TEAM that TEAM lost, or nil.
+`slack-start' empties the buffers of its team, and one whose kill was
+refused or interrupted stays on screen.  Making another would show the
+room twice, in a buffer named with <2>."
+  (--some (let ((object (buffer-local-value 'slack-current-buffer it)))
+            (and (eieio-object-p object)
+                 (object-of-class-p object 'slack-message-buffer)
+                 (equal (oref object room-id) (oref room id))
+                 (equal (oref object team-id) (oref team id))
+                 object))
+          (--filter (local-variable-p 'slack-current-buffer it) (buffer-list))))
+
 (cl-defmethod slack-create-message-buffer ((room slack-room) cursor team)
   (slack-if-let* ((buffer (slack-buffer-find 'slack-message-buffer team room)))
       buffer
-    (slack-message-buffer :room-id (oref room id) :team-id (oref team id) :cursor cursor)))
+    (slack-if-let* ((lost (slack-message-buffer--lost room team)))
+        (progn
+          (slack-team-set-buffer lost)
+          lost)
+      (slack-message-buffer :room-id (oref room id) :team-id (oref team id) :cursor cursor))))
 
 
 (cl-defmethod slack-buffer-update-oldest ((this slack-message-buffer) message)

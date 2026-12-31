@@ -49,4 +49,19 @@ yanked the cursor to the beginning of the buffer mid-scroll."
         (let ((offset-from-end (- (point-max) (point))))
           (slack-buffer-redraw buffer)
           (should (= offset-from-end (- (point-max) (point)))))))))
+(ert-deftest slack-message-buffer-test-lost-buffer-is-found-again ()
+  "A room whose buffer outlived the buffers of its team gets it back, not a second one."
+  (slack-test-with-registered-team (team channel)
+    (let* ((first (slack-create-message-buffer channel "" team))
+           (buffer (slack-buffer-buffer first))
+           (other (make-instance 'slack-channel :id "C11111" :name "chan")))
+      (puthash "C11111" other (oref team channels))
+      ;; as `slack-start' does, when the buffer cannot be killed
+      (oset team slack-message-buffer nil)
+      (should (eq (slack-create-message-buffer channel "" team) first))
+      (should (eq (slack-buffer-buffer (slack-create-message-buffer channel "" team)) buffer))
+      (should (eq (slack-buffer-find 'slack-message-buffer team channel) first))
+      ;; a room of the same name is another one
+      (should-not (eq (slack-create-message-buffer other "" team) first)))))
+
 ;;; slack-message-buffer-test.el ends here
