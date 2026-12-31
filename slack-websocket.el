@@ -191,7 +191,8 @@ Set when SLACK-EMIT-PERIODIC-PRESENCE-P is set.")
        (not (slack-ws-payload-presence-query-p payload))))
 
 (cl-defmethod slack-ws-send ((ws slack-team-ws) payload team)
-  (slack-log-websocket-payload payload team t)
+  (when (slack-team-event-log-enabledp team)
+    (slack-log-websocket-payload payload team t))
   (with-slots (waiting-send conn) ws
     (when (slack-ws-retryable-payload-p payload)
       (push payload waiting-send))

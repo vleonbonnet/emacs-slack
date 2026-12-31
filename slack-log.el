@@ -125,6 +125,8 @@ One of 'info, 'debug"
          (buf (get-buffer-create bufname)))
     (when buf
       (with-current-buffer buf
+        ;; every event is inserted once and never edited
+        (buffer-disable-undo)
         (setq buffer-read-only nil)
         (save-excursion
           (goto-char (point-max))

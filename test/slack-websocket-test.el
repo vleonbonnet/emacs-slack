@@ -48,4 +48,22 @@
         (should-not (slack-team-find-by-token "xoxc-test"))
         (should-not slack-current-team)))))
 
+(ert-deftest slack-websocket-test-sent-events-follow-the-log-setting ()
+  "What is sent is logged only for a team that logs its events, without undo history."
+  (let* ((team (slack-create-team (list :name "test-events" :token "xoxc-test")))
+         (name (slack-event-log-buffer-name team)))
+    (cl-letf (((symbol-function 'websocket-openp) (lambda (_conn) t))
+              ((symbol-function 'websocket-send-text) #'ignore))
+      (unwind-protect
+          (progn
+            (slack-ws-send (oref team ws) '(:type "ping" :id 1) team)
+            (should-not (get-buffer name))
+            (oset team websocket-event-log-enabled t)
+            (slack-ws-send (oref team ws) '(:type "ping" :id 2) team)
+            (with-current-buffer name
+              (should (string-search "Outgoing" (buffer-string)))
+              (should (eq buffer-undo-list t))))
+        (when (get-buffer name)
+          (kill-buffer name))))))
+
 ;;; slack-websocket-test.el ends here
