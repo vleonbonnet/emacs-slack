@@ -35,6 +35,7 @@
 (require 'slack-counts)
 (require 'slack-defcustoms)
 (require 'slack-thread)
+(require 'slack-unread)
 
 
 
@@ -288,7 +289,8 @@ A message sent from another client never goes through
     (if reply-event-p
         (slack-message-event-notify-reply this team)
       (slack-event-notify this message team))
-    (slack-message-event-update-modeline this (or reply message) team)))
+    (slack-message-event-update-modeline this (or reply message) team)
+    (slack-unread-note-message (or reply message))))
 
 (cl-defmethod slack-message-event-retrieve-users ((this slack-bot-message-event) _message team cb)
   (let* ((payload (oref this payload))

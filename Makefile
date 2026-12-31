@@ -26,7 +26,7 @@ EMACS_BATCH  = $(EMACS) -Q --batch \
     (package-initialize) \
     (add-to-list 'load-path default-directory))"
 
-DEPS = websocket request circe alert emojify dash s ts
+DEPS = websocket request circe alert emojify dash s ts transient
 
 .PHONY: install compile reload test check clean
 
@@ -42,7 +42,7 @@ install:
 	            (\"melpa\" . \"https://melpa.org/packages/\"))) \
 	    (package-initialize) \
 	    (package-refresh-contents) \
-	    (dolist (pkg '(websocket request circe alert emojify dash s ts)) \
+	    (dolist (pkg '(websocket request circe alert emojify dash s ts transient)) \
 	      (unless (package-installed-p pkg) \
 	        (message \"Installing %s...\" pkg) \
 	        (package-install pkg))))"

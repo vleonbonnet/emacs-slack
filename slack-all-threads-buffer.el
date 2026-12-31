@@ -248,17 +248,24 @@
                                            :limit "1"
                                            :after-success #'success)))))))
 
-(defun slack-all-threads ()
+(defun slack-all-threads (&optional team unread-only)
+  "Show the threads the user follows in TEAM, asked for by default.
+With UNREAD-ONLY, show only those with unread replies, or a message
+when there is none."
   (interactive)
-  (let ((team (slack-team-select)))
+  (let ((team (or team (slack-team-select))))
     (cl-labels
         ((open-buffer (total-unread-replies new-threads-count threads has-more)
-                      (slack-buffer-display
-                       (slack-create-all-threads-buffer team
-                                                        total-unread-replies
-                                                        new-threads-count
-                                                        threads
-                                                        has-more)))
+                      (when unread-only
+                        (setq threads (--filter (oref it unread-replies) threads)))
+                      (if (and unread-only (null threads))
+                          (message "No unread threads in %s" (slack-team-name team))
+                        (slack-buffer-display
+                         (slack-create-all-threads-buffer team
+                                                          total-unread-replies
+                                                          new-threads-count
+                                                          threads
+                                                          has-more))))
          (success (&rest args)
                   (slack-if-let* ((buf (slack-buffer-find 'slack-all-threads-buffer team)))
                       (progn

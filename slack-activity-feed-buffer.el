@@ -496,8 +496,9 @@ once the body is available, so opening the feed never blocks."
                          (symbol-name default))))
   (intern choice)))
 
-(defun slack-activity-feed--fetch-and-display (team view)
-  "Fetch the activity feed for TEAM with VIEW and display its buffer."
+(defun slack-activity-feed--fetch-and-display (team view &optional empty-message)
+  "Fetch the activity feed for TEAM with VIEW and display its buffer.
+When the feed is empty and EMPTY-MESSAGE is non-nil, show that instead."
   (slack-activity-feed-request
    team
    :view view
@@ -510,9 +511,11 @@ once the body is available, so opening the feed never blocks."
               :activities (mapcar #'slack-activity-feed--parse-item
                                    (plist-get data :items))
               :pagination (plist-get (plist-get data :response_metadata)
-                                     :next_cursor)))
-            (buffer (slack-create-activity-feed-buffer activity-feed team)))
-       (slack-buffer-display buffer)))))
+                                     :next_cursor))))
+       (if (and empty-message (null (oref activity-feed activities)))
+           (message "%s" empty-message)
+         (slack-buffer-display
+          (slack-create-activity-feed-buffer activity-feed team)))))))
 
 ;;;###autoload
 (defun slack-activity-feed-show (&optional view)
