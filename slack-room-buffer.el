@@ -421,8 +421,9 @@ handed to `slack-open-url'.")
   "Open URL in emacs-slack when it is a Slack permalink, in a browser otherwise.
 Slack permalinks go to `slack-open-url'; every other URL, and permalinks
 whose team or room is not available in emacs-slack, are opened with
-`browse-url'."
-  (if (and (stringp url)
+`browse-url'.  With `slack-browse-url-mode', `browse-url' does all that."
+  (if (and (not (bound-and-true-p slack-browse-url-mode))
+           (stringp url)
            (string-match slack-open-url-regexp url))
       (condition-case err
           (slack-open-url url)
@@ -456,7 +457,7 @@ whose team or room is not available in emacs-slack, are opened with
 (defun slack-jump-to-app ()
   "Attempt to jump from message at point to slack app."
   (interactive)
-  (slack-message-copy-link #'browse-url))
+  (slack-message-copy-link #'slack-browse-externally))
 
 (defun slack-message-test-notification ()
   "Debug notification.

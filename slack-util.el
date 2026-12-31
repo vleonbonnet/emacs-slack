@@ -697,6 +697,14 @@ and :thread-ts nil.  PERMALINK that is not a Slack link gives nil.
          :ts ts
          :thread-ts thread-ts)))))
 
+(defun slack-browse-externally (url)
+  "Open URL in a browser, not in emacs-slack.
+With `slack-browse-url-mode', `browse-url' would open it in
+emacs-slack again."
+  (if (bound-and-true-p slack-browse-url-mode)
+      (browse-url-with-browser-kind 'external url)
+    (browse-url url)))
+
 (defun slack-info-to-permalink (info)
   "Turn Slack INFO (:team-domain :room-id :ts :thread-ts) into permalink.
 

@@ -1407,10 +1407,10 @@ thread root, since Slack keeps replies out of the channel history."
                 slack-open-message-with-browser
                 )
            (message "slack-open-message: message not available in emacs-slack buffer browsing permalink...")
-           (browse-url
+           (slack-browse-externally
             (slack-info-to-permalink
              (list
-              :team-domain (oref team name)
+              :team-domain (or (slack-team-domain team) (oref team name))
               :room-id (oref room id)
               :ts ts
               :thread-ts thread-ts)))))

@@ -114,16 +114,21 @@ the old TEAMID[&|]ROOMID[&|]ts:TS format."
             (plist-get info :room-id))))
 
 (defun slack-org--open-message (permalink)
-  "Open PERMALINK in emacs-slack, or in the browser as a fallback."
-  (condition-case err
-      (slack-open-url permalink)
-    (error
-     (if slack-org-open-in-browser-fallback
-         (progn
-           (message "slack-org: could not open in emacs-slack (%s); opening %s in browser"
-                    (error-message-string err) permalink)
-           (browse-url permalink))
-       (signal (car err) (cdr err))))))
+  "Open PERMALINK in emacs-slack, or in the browser as a fallback.
+With `slack-browse-url-mode', `browse-url' does both, and connects the
+workspace first."
+  (if (and slack-org-open-in-browser-fallback
+           (bound-and-true-p slack-browse-url-mode))
+      (browse-url permalink)
+    (condition-case err
+        (slack-open-url permalink)
+      (error
+       (if slack-org-open-in-browser-fallback
+           (progn
+             (message "slack-org: could not open in emacs-slack (%s); opening %s in browser"
+                      (error-message-string err) permalink)
+             (browse-url permalink))
+         (signal (car err) (cdr err)))))))
 
 (defun slack-org-follow-link (link)
   "Follow LINK to its Slack message.
