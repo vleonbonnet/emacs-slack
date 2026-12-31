@@ -84,6 +84,8 @@ should add **no new** warnings, not eliminate the old ones.
   message is fine in the conversation; rewrite it to a placeholder before it
   reaches a file. Debugging output from a live Emacs stays out of the repo
   (`.agent-shell/` is git-ignored for that reason).
+- Keep `slack-url.el` free of any requirement beyond Emacs: machines without emacs-slack install that file alone.
+- Describe in `FORK.org` each feature, option and reason that this fork adds to upstream. Keep upstream's behavior the default, with an option or a mode for what not every user wants.
 - **Versioning & changelog:** bump the `Version:` header in `slack.el` and
   `emacs-slack.el` for any release-worthy batch of changes. Update
   `CHANGELOG.org` with Added / Changed / Fixed / Obsolete sections under the
