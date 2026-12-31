@@ -290,7 +290,9 @@
   (slack-log (format "Open direct message with %s"
                      (slack-user-name (oref room user)
                                       team))
-             team :level 'info))
+             team :level 'info)
+  ;; a first direct message has no entry in the counts to mark unread
+  (slack-counts-update team))
 
 (defclass slack-room-close-event (slack-room-async-event slack-room-event) ())
 (defclass slack-group-close-event (slack-room-close-event) ())

@@ -864,7 +864,9 @@ TEAM is one of `slack-teams'"
       (progn
         (oset room is-member nil)
         (slack-log (format "You left %s" (slack-room-name room team))
-                   team :level 'info))))
+                   team :level 'info)))
+  ;; the counts keep the unread state of the room until they are read again
+  (slack-counts-update team))
 
 (defun slack-ws-handle-subteam-created (payload team)
   (let ((usergroup (slack-usergroup-create (plist-get payload :subteam))))

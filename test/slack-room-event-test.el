@@ -38,4 +38,18 @@ argument as asynchronous ones do, so the update reaches the room."
        team)
       (should (equal (oref channel name) "renamed")))))
 
+(ert-deftest slack-room-event-test-counts-follow-the-rooms ()
+  "Leaving a room and opening a direct message read the counts again."
+  (slack-test-with-registered-team (team channel)
+    (oset channel is-member t)
+    (let ((updated 0))
+      (cl-letf (((symbol-function 'slack-counts-update) (lambda (_team) (cl-incf updated)))
+                ((symbol-function 'slack-log) #'ignore))
+        (slack-ws-handle-room-left (list :channel "C99999") team)
+        (should-not (oref channel is-member))
+        (should (= updated 1))
+        (slack-event-notify (make-instance 'slack-im-open-event)
+                            (make-instance 'slack-im :id "D99999" :user "U11111") team)
+        (should (= updated 2))))))
+
 ;;; slack-room-event-test.el ends here
