@@ -66,4 +66,50 @@
         (when (get-buffer name)
           (kill-buffer name))))))
 
+(defmacro slack-websocket-test--with-connection (bindings &rest body)
+  "Run BODY with a team and a websocket whose process is a pipe.
+BINDINGS is (TEAM-VAR CONN-VAR PROCESS-VAR)."
+  (declare (indent 1) (debug t))
+  (-let (((team conn process) bindings))
+    `(let* ((,process (make-pipe-process :name "slack-test-ws" :noquery t))
+            (,conn (websocket-inner-create :conn ,process :url "wss://test-team.slack.com"))
+            (,team (slack-create-team (list :name "test-team" :token "xoxc-test"))))
+       (unwind-protect
+           (progn ,@body)
+         (let ((buffer (process-buffer ,process)))
+           (delete-process ,process)
+           (kill-buffer buffer))))))
+
+(ert-deftest slack-websocket-test-blocked-send-is-abandoned ()
+  "A send that stays blocked ends with an error once its connection is deleted."
+  (slack-websocket-test--with-connection (team conn process)
+    (let ((slack-websocket-send-timeout 0.1)
+          (deadline (+ (float-time) 5)))
+      (cl-letf (((symbol-function 'websocket-send-text)
+                 ;; as a blocked `process-send-string': wait, running
+                 ;; timers, until the process is gone
+                 (lambda (websocket _text)
+                   (while (and (process-live-p (websocket-conn websocket))
+                               (< (float-time) deadline))
+                     (accept-process-output nil 0.02))
+                   (error "Output file descriptor is closed")))
+                ((symbol-function 'slack-log) #'ignore))
+        (should-error (slack-ws-send-text conn "ping" team))
+        (should-not (process-live-p process))))))
+
+(ert-deftest slack-websocket-test-finished-send-keeps-the-connection ()
+  "A send that completes leaves its connection alone and no timer behind."
+  (slack-websocket-test--with-connection (team conn process)
+    (let ((sent nil))
+      (cl-letf (((symbol-function 'websocket-openp) (lambda (_conn) t))
+                ((symbol-function 'websocket-send-text)
+                 (lambda (_websocket text) (setq sent text))))
+        (oset (oref team ws) conn conn)
+        (slack-ws-send (oref team ws) '(:type "ping") team)
+        (should (equal sent "{\"type\":\"ping\"}"))
+        (should (process-live-p process))
+        (should-not (-find (lambda (timer)
+                             (eq (timer--function timer) #'slack-ws-abandon-connection))
+                           timer-list))))))
+
 ;;; slack-websocket-test.el ends here

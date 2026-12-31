@@ -190,6 +190,32 @@ Set when SLACK-EMIT-PERIODIC-PRESENCE-P is set.")
        (not (slack-ws-payload-presence-sub-p payload))
        (not (slack-ws-payload-presence-query-p payload))))
 
+(defcustom slack-websocket-send-timeout 5
+  "Seconds a websocket send may block before its connection is abandoned.
+A send waits, with Emacs blocked, while its socket takes no more
+data, as on a slow network.  The team then reconnects, and sends
+again what Slack did not acknowledge."
+  :type 'number
+  :group 'slack)
+
+(defun slack-ws-abandon-connection (conn team)
+  "Delete the process of CONN, TEAM's websocket, whose socket takes no more data."
+  (when (process-live-p (websocket-conn conn))
+    (slack-log "Websocket send blocked; abandoning the connection" team :level 'warn)
+    (delete-process (websocket-conn conn))))
+
+(defun slack-ws-send-text (conn text team)
+  "Send TEXT on CONN, TEAM's websocket, abandoning CONN when that blocks.
+The send then ends with an error, as one on a closed connection does."
+  ;; Timers still run while `process-send-string' waits.  Deleting the
+  ;; process ends the wait; throwing from the timer could also unwind
+  ;; another timer that runs inside that wait.
+  (let ((watchdog (run-at-time slack-websocket-send-timeout nil
+                               #'slack-ws-abandon-connection conn team)))
+    (unwind-protect
+        (websocket-send-text conn text)
+      (cancel-timer watchdog))))
+
 (cl-defmethod slack-ws-send ((ws slack-team-ws) payload team)
   (when (slack-team-event-log-enabledp team)
     (slack-log-websocket-payload payload team t))
@@ -202,7 +228,7 @@ Set when SLACK-EMIT-PERIODIC-PRESENCE-P is set.")
                     (slack-ws-reconnect ws team)))
       (if (websocket-openp conn)
           (condition-case err
-              (websocket-send-text conn (json-encode payload))
+              (slack-ws-send-text conn (json-encode payload) team)
             (error
              (slack-log (format "Error in `slack-ws-send`: %s" err)
                         team :level 'debug)
