@@ -187,10 +187,10 @@
 
 (cl-defmethod slack-buffer-replace ((this slack-file-list-buffer) message)
   (with-current-buffer (slack-buffer-buffer this)
-    (lui-replace (slack-buffer-file-to-string this message)
-                 (lambda ()
-                   (equal (get-text-property (point) 'ts)
-                          (slack-file-id message))))))
+    (slack-buffer-replace-text (slack-buffer-file-to-string this message)
+                               (lambda ()
+                                 (equal (get-text-property (point) 'ts)
+                                        (slack-file-id message))))))
 
 (cl-defmethod slack-buffer-toggle-email-expand ((this slack-file-list-buffer) file-id)
   (slack-if-let* ((team (slack-buffer-team this))

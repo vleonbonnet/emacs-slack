@@ -818,7 +818,7 @@ history sitting under a gap marker."
                                             merge-message-p)))
       (save-excursion
         (goto-char (point-max))
-        (while (> (lui-backward-message) (point-min))
+        (while (slack-buffer-backward-message)
           (when (equal (get-text-property (point) 'ts) ts)
             (let ((merged-message-p
                    (get-text-property (point) 'merged-message-p)))
@@ -1006,6 +1006,8 @@ Provide SUCCESS-CALLBACK to run some action after displaying."
                           (when (functionp success-callback) (funcall success-callback))))))))
 
 (cl-defmethod slack-room-update-buffer ((this slack-room) team message replace)
+  (when replace
+    (slack-thread-replace-root message this team))
   (slack-if-let* ((buffer (slack-buffer-find 'slack-message-buffer team this)))
       (slack-buffer-update buffer message :replace replace)
     (and slack-buffer-create-on-notify

@@ -194,12 +194,12 @@ exists as a thread reply, the fetch resolves it through
 finds nothing must still clear the placeholder."
   (let ((team (slack-buffer-team this)))
     (with-current-buffer (slack-buffer-buffer this)
-      (lui-replace (if message
-                       (slack-message-to-string message team)
-                     (concat slack-unavailable-message-string "\n"))
-                   (lambda ()
-                     (string= (get-text-property (point) 'ts)
-                              ts))))))
+      (slack-buffer-replace-text (if message
+                                     (slack-message-to-string message team)
+                                   (concat slack-unavailable-message-string "\n"))
+                                 (lambda ()
+                                   (string= (get-text-property (point) 'ts)
+                                            ts))))))
 
 (defun slack-create-stars-buffer (team)
   (slack-if-let* ((buf (slack-buffer-find 'slack-stars-buffer team)))
@@ -234,10 +234,10 @@ finds nothing must still clear the placeholder."
          (lambda (message)
            (when (and message (buffer-live-p buffer))
              (with-current-buffer buffer
-               (lui-replace (slack-message-to-string message team)
-                            (lambda ()
-                              (string= (get-text-property (point) 'ts)
-                                       ts))))))))))
+               (slack-buffer-replace-text (slack-message-to-string message team)
+                                          (lambda ()
+                                            (string= (get-text-property (point) 'ts)
+                                                     ts))))))))))
 
 (defun slack-stars-list ()
   "Show the buffer with the saved for later messages."

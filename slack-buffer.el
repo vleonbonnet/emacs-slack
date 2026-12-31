@@ -437,13 +437,31 @@ the same thread instead of the room.")
           (setq pos (next-single-property-change
                      pos 'slack-image-display nil (point-max))))))))
 
+(defun slack-buffer-backward-message ()
+  "Move to the start of the previous message, and return nil if there is none.
+`lui-backward-message' returns the start of the buffer both on the
+message that is there and past it, so a loop that stops when it does
+never looks at that message."
+  (let ((from (point)))
+    (< (lui-backward-message) from)))
+
+(defun slack-buffer-replace-text (text predicate)
+  "Replace with TEXT the messages where PREDICATE returns non-nil.
+Unlike `lui-replace', this reaches the message at the start of the
+buffer, such as the first message of a thread."
+  (save-excursion
+    (goto-char (point-max))
+    (while (slack-buffer-backward-message)
+      (when (funcall predicate)
+        (lui-replace-message text)))))
+
 (cl-defmethod slack-buffer-replace ((this slack-buffer) message)
   (let ((team (slack-buffer-team this)))
     (with-current-buffer (slack-buffer-buffer this)
-      (lui-replace (slack-message-to-string message team)
-                   (lambda ()
-                     (equal (get-text-property (point) 'ts)
-                            (slack-ts message))))
+      (slack-buffer-replace-text (slack-message-to-string message team)
+                                 (lambda ()
+                                   (equal (get-text-property (point) 'ts)
+                                          (slack-ts message))))
     (when (and team (slack-team-animate-image-p team))
       (slack-buffer-animate-images (slack-buffer-buffer this))))))
 

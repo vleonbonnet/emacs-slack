@@ -16,11 +16,7 @@
                  :ts ts))
 
 (defun slack-stars-test--insert-dummy-line ()
-  "Insert a filler message so tested messages are not the first one.
-
-`lui-replace' never replaces the message that starts at
-`point-min'; real stars buffers always have the (load more) line
-above the messages."
+  "Insert a filler message, as the (load more) line above the real ones."
   (let ((lui-time-stamp-position nil))
     (lui-insert "dummy\n" t)))
 

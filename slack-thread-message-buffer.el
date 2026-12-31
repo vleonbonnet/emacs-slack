@@ -344,6 +344,15 @@ messages arriving in an already long thread do not repeat it."
       (slack-buffer-update-mark this)
       (slack-thread-message-buffer--maybe-suggest-sync this))))
 
+(defun slack-thread-replace-root (message room team)
+  "Redraw MESSAGE of ROOM in TEAM in the open buffer of the thread it starts.
+Nothing happens when MESSAGE starts no thread or its buffer is not
+open."
+  (when (slack-message-thread-parentp message)
+    (slack-if-let* ((buffer (slack-buffer-find 'slack-thread-message-buffer
+                                               team room (slack-ts message))))
+        (slack-buffer-update buffer message :replace t))))
+
 (cl-defmethod slack-buffer-display-edit-message-buffer ((this slack-thread-message-buffer) ts)
   (let* ((team (slack-buffer-team this))
          (room (slack-buffer-room this))
