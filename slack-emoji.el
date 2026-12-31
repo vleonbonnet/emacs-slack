@@ -32,6 +32,8 @@
 (declare-function emojify-create-emojify-emojis "emojify")
 (defvar emojify-user-emojis)
 (defvar slack-current-buffer)
+(declare-function slack-emoji-picker-select "slack-emoji-picker" (team))
+(declare-function slack-log "slack-log")
 
 (defconst slack-emoji-list "https://slack.com/api/emoji.list")
 
@@ -110,10 +112,20 @@ Idempotent."
                          :test #'string=
                          :key #'car))))
 
+(defun slack-emoji--download-allowed-p (team)
+  "Return nil, and log it for TEAM, when `slack-workspace-emoji-mode' is on.
+That mode exists to not download every emoji of the workspace."
+  (if (not (bound-and-true-p slack-workspace-emoji-mode))
+      t
+    (slack-log "Emoji not downloaded: `slack-workspace-emoji-mode' fetches those that are shown"
+               team :level 'warn)
+    nil))
+
 (defun slack-download-emoji (team after-success)
   "Download TEAM emojis and run AFTER-SUCCESS on the downloaded paths.
 This runs asynchronously, splitting the emojis in batches of `slack-emoji-job-batch-size,' every `slack-emoji-job-interval' seconds."
-  (when (and (require 'emojify nil t) (eq slack-emoji-jobs-to-run nil))
+  (when (and (slack-emoji--download-allowed-p team)
+             (require 'emojify nil t) (eq slack-emoji-jobs-to-run nil))
     ;; workspace emoji names (numeric ones in particular) must not
     ;; substitute inside timestamps and the like
     (slack-emoji-install-shortcode-boundary-rule)
@@ -194,8 +206,10 @@ This runs asynchronously, splitting the emojis in batches of `slack-emoji-job-ba
         team
         :success #'on-success)))))
 
-(defun slack-select-emoji (team)
+(cl-defun slack-select-emoji (team)
   "Select emoji for TEAM."
+  (when (bound-and-true-p slack-workspace-emoji-mode)
+    (cl-return-from slack-select-emoji (slack-emoji-picker-select team)))
   (unless (< 0 (hash-table-count slack-emoji-master)) (slack-emoji-fetch-master-data team))
   (slack-emoji-sync-team-emoji-master team)
   (if (and (fboundp 'emojify-completing-read)

@@ -29,7 +29,7 @@
 (require 'slack-log)
 
 (declare-function slack-url-host-p "slack-request" (url))
-(declare-function slack-workspace-emoji-stats "slack-workspace-emoji" ())
+(declare-function slack-emoji-image-stats "slack-emoji-image" ())
 
 (defcustom slack-download-limit nil
   "Downloads from Slack to allow in `slack-download-limit-window', or nil.
@@ -79,8 +79,8 @@ Otherwise count it as started."
              "not limited")
            slack-download-limit-window
            slack-download-limit--dropped
-           (if (fboundp 'slack-workspace-emoji-stats)
-               (concat "; " (slack-workspace-emoji-stats))
+           (if (fboundp 'slack-emoji-image-stats)
+               (concat "; " (slack-emoji-image-stats))
              "")))
 
 (provide 'slack-download-limit)

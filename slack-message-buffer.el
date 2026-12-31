@@ -922,12 +922,10 @@ history sitting under a gap marker."
                             (get-text-property current
                                                'slack-image-display))))
               (when prop
-                (let ((image (if (eq 'image (car prop))
-                                 prop
-                               (cl-find-if #'(lambda (e)
-                                               (and (listp e)
-                                                    (eq 'image (car e))))
-                                           prop))))
+                ;; an emoji shown as text has a string there
+                (let ((image (cond
+                              ((eq 'image (car-safe prop)) prop)
+                              ((listp prop) (--find (eq 'image (car-safe it)) prop)))))
                   (puthash (plist-get (cdr image) :file)
                            image
                            images))))

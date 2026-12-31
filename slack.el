@@ -55,6 +55,9 @@
 (require 'slack-thread)
 (require 'slack-attachment)
 (require 'slack-emoji)
+(require 'slack-workspace-emoji)
+(require 'slack-emoji-firefox)
+(require 'slack-emoji-picker)
 (require 'slack-star)
 
 (require 'slack-buffer)
