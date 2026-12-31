@@ -63,6 +63,10 @@ A failed request logs its whole response.  In one case, 24 timeouts of the lists
 
 Every avatar, thumbnail and block image is fetched by a =curl= process of its own.  Slack can take a burst of some fifty in two seconds for scraping, and sign the user out.  ~slack-download-limit~ is the number of downloads from Slack allowed in ~slack-download-limit-window~ seconds.  Those past it are dropped, and the image appears when its message is drawn again later.  Other hosts have no limit.  ~slack-download-stats~ shows the use of the limits.
 
+** Credentials only for Slack
+
+A download sent the token and the session cookie to any host with =slack= in its name.  An image address in a message is enough to choose that host, so anyone who can post a message could collect them.  They now go only to the domains of Slack, over HTTPS.
+
 * Workspace emoji
 
 Upstream's ~slack-buffer-emojify~ downloads the image of every emoji of the workspace, 200 processes every ten seconds.  A large workspace has tens of thousands.  ~slack-workspace-emoji-mode~ refuses that download, for the reason given above, and shows the emoji another way.  Turn on ~emojify-mode~ in the Slack buffers, with their hooks, and leave ~slack-buffer-emojify~ nil.

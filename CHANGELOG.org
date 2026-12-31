@@ -33,6 +33,7 @@ What the fork adds to 0.0.5.  =FORK.org= explains each feature, its options and 
 
 ** Fixed
 
+- Downloads sent the token and the session cookie to any host with =slack= in its name.  They now go to the domains of Slack only, over HTTPS.
 - ~slack-refresh-token~ could give a team the token of another workspace that the same client is signed in to.
 - A team was not found by its ID after its token changed, so none of its conversations opened.
 - A second ~slack-start~ during an authorization failed with =wrong-type-argument=.

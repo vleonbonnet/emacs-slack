@@ -15,6 +15,26 @@
                ((symbol-function 'set-process-sentinel) #'ignore))
        ,@body)))
 
+(ert-deftest slack-download-test-credentials-only-for-slack ()
+  "The token and the cookie go to Slack's hosts over https, and to no other."
+  (slack-test-with-registered-team (team channel)
+    (ignore channel)
+    (pcase-dolist (`(,url . ,sent)
+                   '(("https://files.slack.com/files-pri/T99999-F1/a.png" . t)
+                     ("https://FILES.SLACK.COM/files-pri/T99999-F1/a.png" . t)
+                     ("https://avatars.slack-edge.com/a.png" . t)
+                     ("http://files.slack.com/files-pri/T99999-F1/a.png" . nil)
+                     ("https://slack.example.com/a.png" . nil)
+                     ("https://notslack.com/a.png" . nil)
+                     ("https://slack.com.example.org/a.png" . nil)
+                     ("https://example.org/slack.com/a.png" . nil)))
+      (slack-download-test--with-curl
+        (slack-url-copy-file url "/nowhere" team :token "xoxc-test" :cookie "secret")
+        (let ((arguments (string-join (car started) " ")))
+          (ert-info (url)
+            (should (eq sent (and (string-search "xoxc-test" arguments) t)))
+            (should (eq sent (and (string-search "d=secret" arguments) t)))))))))
+
 (ert-deftest slack-download-test-limit ()
   "Slack sees no more downloads than the limit in a window; other hosts are not counted."
   (slack-test-with-registered-team (team channel)

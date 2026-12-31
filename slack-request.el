@@ -46,7 +46,9 @@
   :group 'slack)
 
 (defun slack-url-host-p (url)
-  "Return non-nil when URL is on a host of Slack."
+  "Return non-nil when URL is on a host of Slack.
+A host that only has slack in its name, such as slack.example.com, is
+not one."
   (-when-let (host (url-host (url-generic-parse-url url)))
     (string-match-p "\\(?:\\`\\|\\.\\)slack\\(?:-edge\\|-files\\|-gov\\)?\\.com\\'"
                     (downcase host))))
@@ -443,9 +445,7 @@ A request to be sent again later has no response yet."
          (parser () (mm-write-region (point-min) (point-max)
                                      newname nil nil nil 'binary t)))
       (let* ((url-obj (url-generic-parse-url url))
-             (need-token-p (and url-obj
-                                (string-match-p "slack"
-                                                (url-host url-obj))))
+             (need-token-p (slack-url-host-p url))
              (use-https-p (and url-obj
                                (string= "https" (url-type url-obj)))))
         (request
@@ -486,10 +486,9 @@ A request to be sent again later has no response yet."
                  (delete-file name))
              (delete-process proc))))))
     (let* ((url-obj (url-generic-parse-url url))
-           (need-token-p (and url-obj
-                              token
-                              (string-match-p "slack" (url-host url-obj))
-                              (string-prefix-p "https" url)))
+           (need-token-p (and token
+                              (slack-url-host-p url)
+                              (equal "https" (url-type url-obj))))
            (proc (apply #'start-process
                         "slack-curl-downloader"
                         "slack-curl-downloader"
