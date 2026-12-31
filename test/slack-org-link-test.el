@@ -42,6 +42,22 @@
       (should (equal (list :team-domain "myteam" :room-id "C1" :ts nil :thread-ts nil)
                      (slack-org-link-to-info "T0&C1"))))))
 
+(ert-deftest slack-org-test-old-format-of-a-reply ()
+  "An old link of a reply names its thread, whatever is loaded."
+  (let ((team (make-instance 'slack-org-test-team)))
+    (cl-letf (((symbol-function 'slack-team-find) (lambda (_) team))
+              ((symbol-function 'slack-room-find) (lambda (_id _team) nil)))
+      (should (equal "1730182493.679269"
+                     (plist-get (slack-org-link-to-info
+                                 "T0&C1&ts:1730182600.000100&thread_ts:1730182493.679269")
+                                :thread-ts))))))
+
+(ert-deftest slack-org-test-export-unknown-team ()
+  "An old link whose team is not known exports the address of the web client."
+  (cl-letf (((symbol-function 'slack-team-find) (lambda (_) nil)))
+    (should (equal "https://app.slack.com/archives/C1/p1730182493679269"
+                   (slack-org-export "T0|C1|ts:1730182493.679269" nil 'ascii)))))
+
 (ert-deftest slack-org-test-link-to-info-unknown-format ()
   "Unrecognized formats return nil instead of guessing."
   (should (null (slack-org-link-to-info "myteam - #chan"))))

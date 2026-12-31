@@ -44,6 +44,7 @@
 (require 'eieio)
 (require 'cl-lib)
 (require 'slack-util)
+(require 'slack-url)
 (require 'slack-team)
 (require 'slack-room)
 (require 'slack-buffer)
@@ -76,19 +77,24 @@ room is not loaded.  The browser always can."
 
 (defun slack-org--old-format-to-info (link)
   "Convert LINK of the form TEAMID[&|]ROOMID[&|]ts:TS to permalink info.
-This is the format the ol-emacs-slack package used to store."
+This is the format the ol-emacs-slack package used to store.  A reply
+may add [&|]thread_ts:TS, the first message of its thread, so it opens
+in its thread even when it is not loaded."
   (let* ((parts (s-split "[&|]" link))
          (team (slack-team-find (cl-first parts)))
          (room-id (cl-second parts))
          (ts (when (cl-third parts)
                (cl-second (s-split ":" (cl-third parts)))))
          (thread-ts
-          (if (and team room-id ts)
-              (or (-some-> (slack-room-find room-id team)
-                           (slack-room-find-message ts)
-                           slack-thread-ts)
-                  ts)
-            ts)))
+          (or (-some->> parts
+                (--first (string-prefix-p "thread_ts:" it))
+                (string-remove-prefix "thread_ts:"))
+              (if (and team room-id ts)
+                  (or (-some-> (slack-room-find room-id team)
+                               (slack-room-find-message ts)
+                               slack-thread-ts)
+                      ts)
+                ts))))
     (when team
       (list :team-domain (slack-team-domain team)
             :room-id room-id
@@ -221,7 +227,8 @@ calls this and the captured heading links back to the message."
                          permalink (or description permalink)))
           (`md (format "[%s](%s)" (or description permalink) permalink))
           (_ (or description permalink))))
-    (or description link)))
+    ;; the team of an old link is not known
+    (slack-url-org-export link description backend)))
 
 (defun slack-org--room-completions ()
   "Return an alist of (label . permalink) for connected teams' rooms."
