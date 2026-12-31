@@ -25,6 +25,7 @@
 ;;; Code:
 
 (require 'subr-x)
+(require 'dash)
 (require 'eieio)
 (require 'json)
 (require 'mm-util)
@@ -33,7 +34,7 @@
 (require 'url-cookie)
 (require 'slack-util)
 (require 'slack-log)
-(require 'slack-log)
+(require 'slack-download-limit)
 (require 'slack-defcustoms)
 
 (defconst slack-request-max-retry 3
@@ -43,6 +44,12 @@
   "Request Timeout in seconds."
   :type 'integer
   :group 'slack)
+
+(defun slack-url-host-p (url)
+  "Return non-nil when URL is on a host of Slack."
+  (-when-let (host (url-host (url-generic-parse-url url)))
+    (string-match-p "\\(?:\\`\\|\\.\\)slack\\(?:-edge\\|-files\\|-gov\\)?\\.com\\'"
+                    (downcase host))))
 
 (defun slack-need-cookie-p (token)
   (string= "xoxc" (substring token 0 4)))
@@ -407,6 +414,8 @@ A request to be sent again later has no response yet."
                  team :level 'debug))))
 
 (cl-defun slack-url-copy-file (url newname team &key (success nil) (error nil) (sync nil) (token nil) (cookie nil))
+  (when (slack-download-limit-reached-p url team)
+    (cl-return-from slack-url-copy-file nil))
   (if (executable-find "curl")
       (slack-curl-downloader url newname team
                              :success success
