@@ -1024,6 +1024,30 @@ Set RECONNECT-P when the opening follows a reconnection."
     (slack-maybe-start-presence-timer team)
     ))
 
+(defcustom slack-drop-team-on-invalid-auth nil
+  "Whether to forget a team whose credentials Slack refuses.
+The team leaves this session: it is not started again, asked for or
+counted until it is registered with new credentials.  When nil, the
+team stays registered, disconnected."
+  :type 'boolean
+  :group 'slack)
+
+(defun slack-authorize-refused (team error)
+  "Report that Slack refused to authorize TEAM with ERROR.
+Forget TEAM when ERROR is about its credentials and
+`slack-drop-team-on-invalid-auth' is non-nil."
+  (if (not (and slack-drop-team-on-invalid-auth
+                (equal error "invalid_auth")))
+      (message "Failed to request slack-authorize: %s" error)
+    (maphash (lambda (token registered)
+               (when (eq registered team)
+                 (remhash token slack-teams-by-token)))
+             (copy-hash-table slack-teams-by-token))
+    (when (eq slack-current-team team)
+      (setq slack-current-team nil))
+    (slack-update-modeline)
+    (message "Slack team %s dropped: its credentials are invalid" (oref team name))))
+
 (defun slack-authorize (team &optional error-callback success-callback)
   (let ((authorize-request (oref team authorize-request)))
     (if (slack-request-pending-p authorize-request)
@@ -1042,7 +1066,8 @@ Set RECONNECT-P when the opening follows a reconnection."
            (on-success (&key data &allow-other-keys)
              (oset team authorize-request nil)
              (slack-request-handle-error
-              (data "slack-authorize")
+              (data "slack-authorize"
+                    (lambda (error) (slack-authorize-refused team error)))
               (slack-log "Authorization Finished" team)
               (if success-callback
                   (funcall success-callback data)

@@ -24,4 +24,28 @@
       (slack-authorize team)
       (should (= sent 2)))))
 
+(ert-deftest slack-websocket-test-invalid-auth-drops-team ()
+  "A team with refused credentials stays registered, or is forgotten when asked to."
+  (let* ((slack-teams-by-token (make-hash-table :test 'equal))
+         (team (slack-create-team (list :name "test-team" :token "xoxc-test")))
+         (slack-current-team team)
+         (answer "invalid_auth"))
+    (puthash "xoxc-test" team slack-teams-by-token)
+    (cl-letf (((symbol-function 'slack-request)
+               (lambda (request &rest _)
+                 (funcall (oref request success) :data (list :ok :json-false :error answer))
+                 nil))
+              ((symbol-function 'slack-update-modeline) #'ignore)
+              ((symbol-function 'message) #'ignore))
+      (slack-authorize team)
+      (should (eq slack-current-team team))
+      (let ((slack-drop-team-on-invalid-auth t))
+        (setq answer "ratelimited")
+        (slack-authorize team)
+        (should (slack-team-find-by-token "xoxc-test"))
+        (setq answer "invalid_auth")
+        (slack-authorize team)
+        (should-not (slack-team-find-by-token "xoxc-test"))
+        (should-not slack-current-team)))))
+
 ;;; slack-websocket-test.el ends here
