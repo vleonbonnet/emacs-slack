@@ -24,10 +24,12 @@
 
 ;;; Code:
 (require 'eieio)
+(require 'dash)
 (require 'slack-util)
 (require 'slack-buffer)
 (require 'slack-create-message)
 (require 'slack-message-buffer)
+(require 'slack-message-reaction)
 
 (defconst slack-subscriptions-thread-get-view-url "https://slack.com/api/subscriptions.thread.getView")
 (defconst slack-subscriptions-thread-clear-all-url "https://slack.com/api/subscriptions.thread.clearAll")
@@ -81,10 +83,8 @@
 (cl-defmethod slack-buffer-find-message ((this slack-all-threads-buffer) ts)
   (cl-block outer
     (cl-loop for thread in (reverse (oref this threads))
-             do (cl-loop for message in (append (list (oref thread root-msg))
-                                                (oref thread latest-replies)
-                                                (oref thread unread-replies))
-                         when (string= ts (slack-ts message))
+             do (cl-loop for message in (slack-all-threads--messages thread)
+                         when (equal ts (slack-ts message))
                          do (cl-return-from outer message)))))
 
 (cl-defmethod slack-buffer--replace ((this slack-all-threads-buffer) ts)
@@ -147,7 +147,10 @@
                   t)
       (lui-insert (propertize (format "%s%s"
                                       prefix
-                                      (slack-room-name room team))
+                                      ;; such as a channel the user left
+                                      (if room
+                                          (slack-room-name room team)
+                                        "<unknown channel>"))
                               'face
                               'slack-all-thread-buffer-thread-header-face)
                   t))
@@ -201,10 +204,27 @@
         (slack-subscriptions-thread-get-view (slack-buffer-team this) current-ts #'success)))))
 
 
+(defun slack-all-threads--messages (thread)
+  "Return the messages of THREAD that the all-threads buffer shows."
+  (cons (oref thread root-msg)
+        (append (oref thread latest-replies)
+                (oref thread unread-replies))))
+
+(cl-defmethod slack-buffer-add-reaction-to-message ((this slack-all-threads-buffer) reaction ts)
+  ;; the message is only in the thread, not in its room
+  (slack-if-let* ((message (slack-buffer-find-message this ts)))
+      (slack-message-reaction-add-request
+       (list (cons "channel" (oref message channel))
+             (slack-message-get-param-for-reaction message)
+             (cons "name" reaction))
+       (slack-buffer-team this))
+    (user-error "No message at point")))
+
 (cl-defmethod slack-buffer-display-thread ((this slack-all-threads-buffer) ts)
   (with-slots (threads) this
-    (slack-if-let* ((thread (cl-find-if #'(lambda (e) (string= ts (slack-ts (oref e root-msg))))
-                                        threads))
+    (slack-if-let* ((thread (--find (-any (lambda (message) (equal ts (slack-ts message)))
+                                          (slack-all-threads--messages it))
+                                    threads))
                     (root (oref thread root-msg))
                     (room-id (oref root channel))
                     (team (slack-buffer-team this))
