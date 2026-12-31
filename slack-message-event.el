@@ -35,7 +35,7 @@
 (require 'slack-defcustoms)
 (require 'slack-thread)
 
-(defvar slack-alert-icon)
+
 
 (defclass slack-message-event (slack-event slack-message-event-processable)
   ((subtype :initarg :subtype :type string)))
@@ -165,12 +165,7 @@ A message sent from another client never goes through
   (slack-if-let* ((room (slack-room-find message team)))
       (if slack-message-custom-delete-notifier
           (funcall slack-message-custom-delete-notifier message room team)
-        (alert "message deleted"
-               :icon slack-alert-icon
-               :title (format "\\[%s] from %s"
-                              (slack-room-display-name room team)
-                              (slack-message-sender-name message team))
-               :category 'slack))))
+        (slack-message-notify-deleted message room team))))
 
 (defun slack-message-event-reply (event team)
   "Return the reply carried by EVENT, rather than its thread root."

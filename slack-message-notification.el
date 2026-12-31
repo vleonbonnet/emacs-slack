@@ -30,6 +30,7 @@
 (require 'slack-buffer)
 (require 'slack-im)
 (require 'alert)
+(require 'slack-alert)
 (require 'slack-group)
 (require 'slack-channel)
 (require 'ts)
@@ -212,7 +213,8 @@ you can remove by clearing
                     (slack-buffer-buttonize-link)
                     (buffer-substring-no-properties (point-min)
                                                     (point-max))))
-            (user-name (slack-message-sender-name message team)))
+            (user-name (slack-message-sender-name message team))
+            (thread-ts (slack-alert-thread-ts message)))
         (if (and (eq alert-default-style 'notifier)
                  (slack-im-p room)
                  (or (eq (aref text 0) ?\[)
@@ -228,13 +230,40 @@ you can remove by clearing
                         (funcall slack-message-notification-title-format-function
                                  team-name room-name (slack-thread-message-p message)))
                :category 'slack
+               :id (when slack-alert-per-conversation
+                     (slack-alert-id (slack-team-id team) (oref room id) thread-ts))
                :data (list
                       :team-id (slack-team-id team)
                       :room-id (oref room id)
                       :room-name (slack-room-name room team)
                       :team-name (oref team name)
                       :ts (slack-ts message)
-                      :formatted-ts (ts-format "[%H:%m]" (ts-now)))))))
+                      :thread-ts thread-ts
+                      :formatted-ts (ts-format "[%H:%m]" (ts-now))))
+        (slack-alert-shown (slack-team-id team) (oref room id) thread-ts))))
+
+(defun slack-message-notify-deleted (message room team)
+  "Alert that MESSAGE in ROOM of TEAM was deleted.
+The alert is about the conversation, since the message is gone."
+  (let ((thread-ts (slack-alert-thread-ts message)))
+    (alert "message deleted"
+           :icon slack-alert-icon
+           :title (format (if (eq alert-default-style 'notifier)
+                              ;; terminal-notifier refuses a text starting with [
+                              "\\[%s] from %s"
+                            "[%s] from %s")
+                          (slack-room-display-name room team)
+                          (slack-message-sender-name message team))
+           :category 'slack
+           :id (when slack-alert-per-conversation
+                 (slack-alert-id (slack-team-id team) (oref room id) thread-ts))
+           :data (list
+                  :team-id (slack-team-id team)
+                  :room-id (oref room id)
+                  :ts thread-ts
+                  :thread-ts thread-ts
+                  :deleted t))
+    (slack-alert-shown (slack-team-id team) (oref room id) thread-ts)))
 
 (cl-defmethod slack-message-sender-equalp ((_m slack-message) _sender-id)
   nil)

@@ -100,15 +100,18 @@ this tag.  Set to nil to not tag captured headings."
 INFO is the plist the alert library passes to style notifiers.
 Alerts only arrive for connected teams, so the team lookup is
 expected to succeed; alerts without :data have no message
-identity and return nil."
+identity and return nil, as do those of deleted messages."
   (let ((data (plist-get info :data)))
-    (-when-let* ((team (and data (slack-team-find (plist-get data :team-id))))
+    (-when-let* ((team (and data
+                            (not (plist-get data :deleted))
+                            (slack-team-find (plist-get data :team-id))))
                  (domain (slack-team-domain team)))
       (slack-info-to-permalink
        (list :team-domain domain
              :room-id (plist-get data :room-id)
              :ts (plist-get data :ts)
-             :thread-ts (plist-get data :ts))))))
+             :thread-ts (or (plist-get data :thread-ts)
+                            (plist-get data :ts)))))))
 
 (defun slack-org-alert--subteam-names (text team)
   "Replace subteam mentions in TEXT with the usergroup's @handle.
