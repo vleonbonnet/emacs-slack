@@ -405,13 +405,15 @@ conversations.info still knows it, so one is fetched before giving up."
                 (slack-request-handle-error
                  (data "slack-conversations-info")
                  (let* ((c (plist-get data :channel))
-                        (new-room (slack-room-create
-                                   c
-                                   (cond
-                                    ((eq t (plist-get c :is_channel)) 'slack-channel)
-                                    ((eq t (plist-get c :is_im)) 'slack-im)
-                                    ((eq t (plist-get c :is_group)) 'slack-group)))))
-                   (slack-team-set-room team new-room))
+                        (class (cond
+                                ((eq t (plist-get c :is_channel)) 'slack-channel)
+                                ((eq t (plist-get c :is_im)) 'slack-im)
+                                ((eq t (plist-get c :is_group)) 'slack-group))))
+                   ;; a closed or deleted conversation can come back empty
+                   (if class
+                       (slack-team-set-room team (slack-room-create c class))
+                     (slack-log (format "No conversation in the answer for %s" channel-id)
+                                team :level 'warn)))
                  (when (functionp after-success)
                    (funcall after-success)))))
     (slack-request-create

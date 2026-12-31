@@ -53,4 +53,17 @@ and the prompt tells the user how to stop."
     (should (equal "C0" (cdr (assoc "channel" params))))
     (should (equal "U2,U1" (cdr (assoc "users" params))))))
 
+(ert-deftest slack-conversations-test/info-without-a-conversation ()
+  "An empty conversations.info answer adds no room, and the caller goes on."
+  (let ((team (make-instance 'slack-team :id "T99999" :name "test-team"))
+        (done 0))
+    (cl-letf (((symbol-function 'slack-log) #'ignore)
+              ((symbol-function 'slack-request)
+               (lambda (request)
+                 (funcall (oref request success) :data '(:ok t :channel nil)))))
+      (slack-conversations-info "D99999" team (lambda () (cl-incf done)))
+      (should (= done 1))
+      (should-not (slack-room-find "D99999" team))
+      (should-error (slack-room-find-or-fetch "D99999" team #'ignore)))))
+
 ;;; slack-conversations-test.el ends here
