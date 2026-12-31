@@ -167,9 +167,17 @@ Populated by `slack-vip-list-update', the `users.priority.add'/
   (gethash token slack-teams-by-token))
 
 (defun slack-team-find (id)
+  "Return the registered team with ID.
+A team whose token was replaced since it was registered stays under
+its old token in `slack-teams-by-token', and a team that never
+connected is not in `slack-tokens-by-id', so the teams are searched
+when the tables do not lead to one."
   (let ((token (gethash id slack-tokens-by-id)))
-    (when token
-      (slack-team-find-by-token token))))
+    (or (when token
+          (slack-team-find-by-token token))
+        (--find (and (slot-boundp it 'id)
+                     (equal id (oref it id)))
+                (hash-table-values slack-teams-by-token)))))
 
 (defun slack-team-find-by-domain (team-domain)
   "Go from TEAM-DOMAIN to team."
