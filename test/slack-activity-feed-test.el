@@ -126,6 +126,31 @@ placeholder without dispatching any fetch at all."
           (should (string-match-p (format "#%s" channel-name) rendered))))
       (should (null called)))))
 
+(ert-deftest slack-activity-feed-test-render-unknown-room ()
+  "An activity in a room the team does not hold still renders, and names its room."
+  (slack-test-setup
+    (oset team id "T00001")
+    (let* ((message (make-instance 'activity-message
+                                   :ts "1600000001.000000" :channel "C99999"
+                                   :is-broadcast nil :thread-ts nil :author-id "U0"))
+           (rendered (slack-activity-message-to-string message team)))
+      (should-not (string-match-p "there was an error" rendered))
+      (should (string-match-p "loading message" rendered))
+      (should (equal "C99999" (get-text-property 0 'room-id rendered))))))
+
+(ert-deftest slack-activity-feed-test-render-bot-bundle ()
+  "The direct message of a bot shows, as any other activity."
+  (slack-test-setup
+    (oset team id "T00001")
+    (let ((message (make-instance 'activity-message
+                                  :ts "1600000001.000000" :channel channel-id
+                                  :is-broadcast nil :thread-ts nil :author-id "U0")))
+      (should (string-match-p channel-name
+                              (slack-activity-item-to-string
+                               (make-instance 'activity-item :type "bot_dm_bundle"
+                                              :message message :reaction nil)
+                               team))))))
+
 (ert-deftest slack-activity-feed-test-render-cached-body ()
   "An activity whose message is already cached renders its body locally
 without fetching from the network."

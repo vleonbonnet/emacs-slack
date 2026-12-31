@@ -322,7 +322,8 @@ ACTIVITY-TYPE is the activity type string (e.g. \"thread_reply\")."
                                  "TODO")))
                       'ts ts
                       'team-id (oref team id)
-                      'room-id (oref room id)
+                      ;; the room may not be known
+                      'room-id channel
                       'thread-ts thread-ts))
       (error
        (format "TODO there was an error, please report this message at https://github.com/emacs-slack/emacs-slack/issues:\n%s"
@@ -347,11 +348,9 @@ ACTIVITY-TYPE is the activity type string (e.g. \"thread_reply\")."
 (cl-defmethod slack-activity-item-to-string ((this activity-item) team)
   "Convert THIS activity for TEAM into a string."
   (with-slots (type message reaction) this
-    (if (equal type "bot_dm_bundle") ;; this bot message seem to have no valuable information
-        ""
-      (concat
-       (slack-activity-message-to-string message team type)
-       (when reaction (concat "\n" (slack-activity-reaction-to-string reaction team)))))))
+    (concat
+     (slack-activity-message-to-string message team type)
+     (when reaction (concat "\n" (slack-activity-reaction-to-string reaction team))))))
 
 (defclass slack-activity ()
   ((is-unread :initarg :is-unread :type boolean)
