@@ -922,11 +922,26 @@ statement to get a message id the ws can respond to."
                                  :type "presence_query"
                                  :ids user-ids)))
 
+(defvar slack-presence-sent (make-hash-table :test 'equal)
+  "Team id to its websocket and the users whose presence it last asked for.")
+
+(defun slack-team-presence-stale-p (team user-ids)
+  "Return non-nil unless TEAM's websocket last asked for USER-IDS' presence.
+USER-IDS are then noted as asked for."
+  (let ((conn (oref (oref team ws) conn))
+        (sent (gethash (slack-team-id team) slack-presence-sent)))
+    (unless (and (eq (car sent) conn)
+                 (equal (cdr sent) user-ids))
+      (puthash (slack-team-id team) (cons conn user-ids) slack-presence-sent))))
+
 (defun slack-team-presence-query-and-subscribe (team)
   "Query and subscribe to first 499 users presence status for TEAM.
 499 is the maximum number supported by the websocket. The
 query (subscription is limited) should rather be batched to cover
-all users, but for simplicity we take the first users."
+all users, but for simplicity we take the first users.
+This runs after every pong, and a subscription lasts as long as its
+websocket, so it is sent once for a websocket and its users: about
+14 KB every ten seconds filled a slow socket."
   (let ((first-499-users-ids (--> (oref team users)
                                   hash-table-values
                                   (--map (plist-get it :id) it)
@@ -940,10 +955,11 @@ all users, but for simplicity we take the first users."
                                    it)
                                   -distinct
                                   (-take 499 it))))
-    (slack-team-send-presence-query team first-499-users-ids)
-    (slack-team-send-presence-subscription team first-499-users-ids)
-    (slack-log "Queried first 499 users presence via RTT"
-               team :level 'trace)))
+    (when (slack-team-presence-stale-p team first-499-users-ids)
+      (slack-team-send-presence-query team first-499-users-ids)
+      (slack-team-send-presence-subscription team first-499-users-ids)
+      (slack-log "Queried first 499 users presence via RTT"
+                 team :level 'trace))))
 
 (defun slack-maybe-start-presence-timer (team)
   "If SLACK-EMIT-PERIODIC-PRESENCE-P is t, every 7s we call set-presence for TEAM.

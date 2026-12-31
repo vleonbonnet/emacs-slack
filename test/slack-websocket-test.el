@@ -112,4 +112,26 @@ BINDINGS is (TEAM-VAR CONN-VAR PROCESS-VAR)."
                              (eq (timer--function timer) #'slack-ws-abandon-connection))
                            timer-list))))))
 
+(ert-deftest slack-websocket-test-presence-asked-once ()
+  "Presence is asked for once for a websocket and its users."
+  (let ((team (slack-create-team (list :name "test-team" :token "xoxc-test" :id "T99999")))
+        (slack-presence-sent (make-hash-table :test 'equal))
+        (sent 0))
+    (puthash "U11111" (list :id "U11111") (oref team users))
+    (oset (oref team ws) conn 'first)
+    (cl-letf (((symbol-function 'slack-team-send-presence-query)
+               (lambda (&rest _) (cl-incf sent)))
+              ((symbol-function 'slack-team-send-presence-subscription)
+               (lambda (&rest _) (cl-incf sent)))
+              ((symbol-function 'slack-log) #'ignore))
+      (slack-team-presence-query-and-subscribe team)
+      (slack-team-presence-query-and-subscribe team)
+      (should (= sent 2))
+      (puthash "U22222" (list :id "U22222") (oref team users))
+      (slack-team-presence-query-and-subscribe team)
+      (should (= sent 4))
+      (oset (oref team ws) conn 'second)
+      (slack-team-presence-query-and-subscribe team)
+      (should (= sent 6)))))
+
 ;;; slack-websocket-test.el ends here
