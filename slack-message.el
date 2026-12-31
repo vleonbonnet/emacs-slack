@@ -36,6 +36,7 @@
 (require 'slack-vip)
 
 (declare-function slack-conversations-replies "slack-conversations")
+(declare-function slack-deleted-message-restore-replies "slack-deleted-message" (room root))
 (declare-function slack-conversations-history "slack-conversations")
 
 (defvar slack-current-buffer)
@@ -350,7 +351,9 @@
         (replies (mapcar #'(lambda (m) (slack-ts m)) messages)))
     (oset message replies (cl-remove-if #'(lambda (timestamp) (string= ts timestamp))
                                         (if append-p (append (oref message replies) replies)
-                                          replies)))))
+                                          replies)))
+    (when slack-keep-deleted-messages
+      (slack-deleted-message-restore-replies room message))))
 
 (defun slack-message-get-or-fetch-async (ts room-id team &optional thread-ts after-success)
   "Get message for TS in ROOM-ID of TEAM, fetching asynchronously if needed.

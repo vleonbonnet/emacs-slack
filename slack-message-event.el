@@ -30,6 +30,7 @@
 (require 'slack-event)
 (require 'slack-create-message)
 (require 'slack-message-buffer)
+(require 'slack-deleted-message)
 (require 'slack-conversations)
 (require 'slack-counts)
 (require 'slack-defcustoms)
@@ -102,9 +103,11 @@
           (oset message reactions (oref old reactions))
           (slack-room-push-message room message team)))))
 
-(cl-defmethod slack-event-save-message ((_this slack-message-deleted-event) message team)
+(cl-defmethod slack-event-save-message ((this slack-message-deleted-event) message team)
   (slack-if-let* ((room (slack-room-find message team)))
-      (slack-room-delete-message room (slack-ts message))))
+      (if slack-keep-deleted-messages
+          (slack-deleted-message-keep room message (oref this payload))
+        (slack-room-delete-message room (slack-ts message)))))
 
 (cl-defmethod slack-event-save-message ((this slack-message-replied-event) message team)
   (slack-if-let* ((room (slack-room-find message team)))
@@ -145,11 +148,17 @@ A message sent from another client never goes through
                     (parent (slack-room-find-message room (slack-thread-ts message)))
                     (thread-ts (slack-thread-ts parent))
                     (buffer (slack-buffer-find 'slack-thread-message-buffer team room thread-ts)))
-        (slack-buffer-message-delete buffer (slack-ts message))))
+        (slack-message-event--remove-from-buffer buffer message)))
   (when (slack-message-visible-p message team)
     (slack-if-let* ((room (slack-room-find message team))
                     (buf (slack-buffer-find 'slack-message-buffer team room)))
-        (slack-buffer-message-delete buf (slack-ts message)))))
+        (slack-message-event--remove-from-buffer buf message))))
+
+(defun slack-message-event--remove-from-buffer (buffer message)
+  "Take the deleted MESSAGE away from BUFFER, or show that it is deleted."
+  (if slack-keep-deleted-messages
+      (slack-buffer-replace buffer message)
+    (slack-buffer-message-delete buffer (slack-ts message))))
 
 (cl-defmethod slack-event-update-buffer ((_this slack-message-replied-event) message team)
   (slack-if-let* ((room (slack-room-find message team)))

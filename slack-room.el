@@ -33,6 +33,14 @@
 (require 'slack-counts)
 
 (declare-function slack-conversations-mark "slack-conversations" (room team ts &optional after-success))
+(declare-function slack-deleted-message-restore "slack-deleted-message" (room lo hi newest))
+
+(defcustom slack-keep-deleted-messages nil
+  "Whether a message deleted while it is loaded stays in its buffers.
+It is then struck through, with the time of its deletion, until the
+end of the session.  When nil, it disappears."
+  :type 'boolean
+  :group 'slack)
 
 (defface slack-room-unread-face
   '((t (:weight bold)))
@@ -390,7 +398,9 @@ nothing older left to fetch."
   (let ((lo (or oldest (slack-messages-oldest-ts messages)))
         (hi (or latest (slack-messages-latest-ts messages))))
     (when (and lo hi)
-      (slack-room-add-range room lo hi)))
+      (slack-room-add-range room lo hi))
+    (when slack-keep-deleted-messages
+      (slack-deleted-message-restore room lo hi (not (or oldest latest)))))
   (when reached-start
     (oset room history-start-reached t))
   (oref room message-ranges))
