@@ -437,6 +437,10 @@ the same thread instead of the room.")
           (setq pos (next-single-property-change
                      pos 'slack-image-display nil (point-max))))))))
 
+(cl-defmethod slack-buffer-latest-ts ((_this slack-buffer))
+  "Return nil: only conversations and threads have a latest message."
+  nil)
+
 (defun slack-buffer-backward-message ()
   "Move to the start of the previous message, and return nil if there is none.
 `lui-backward-message' returns the start of the buffer both on the

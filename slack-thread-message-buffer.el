@@ -244,6 +244,16 @@ messages arriving in an already long thread do not repeat it."
                            last-read
                            team))))
 
+(cl-defmethod slack-buffer-latest-ts ((this slack-thread-message-buffer))
+  (-when-let* ((room (slack-buffer-room this))
+               (message (slack-room-find-message room (oref this thread-ts))))
+    (slack-ts (or (-last-item (slack-message-replies message room))
+                  message))))
+
+(cl-defmethod slack-buffer-update-mark-request ((this slack-thread-message-buffer) ts &optional _after-success)
+  (oset this last-read ts)
+  (slack-buffer-update-mark this))
+
 (cl-defmethod slack-buffer-insert-history ((this slack-thread-message-buffer))
   (with-slots (thread-ts last-read) this
     (slack-if-let* ((team (slack-buffer-team this))

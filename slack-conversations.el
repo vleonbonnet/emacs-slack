@@ -594,6 +594,8 @@ conversations.info still knows it, so one is fetched before giving up."
       :success (slack-conversations-success-handler team :on-errors on-error :on-success on-success)))))
 
 (defun slack-conversations-mark (room team ts &optional after-success)
+  (when slack-log-mark-requests
+    (slack-log-mark-request room team ts))
   (cl-labels ((on-success (&rest _ignore)
                           (when (functionp after-success)
                             (funcall after-success))))

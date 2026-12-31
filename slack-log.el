@@ -28,6 +28,7 @@
 (require 'slack-team-ws)
 
 (defvar slack-buffer-function)
+(declare-function slack-room-name "slack-room" (room team))
 
 (defconst slack-log-levels
   '(;; debugging
@@ -82,6 +83,14 @@ When nil, the buffer grows without limit."
   :type '(choice (const :tag "No limit" nil) natnum)
   :group 'slack)
 
+(defcustom slack-log-mark-requests nil
+  "Whether to log what marks a conversation as read, and where from.
+The entries go to the buffer *slack-mark-log*, with the commands and
+the calls that led there, to find why a room is marked as read that
+the user did not look at."
+  :type 'boolean
+  :group 'slack)
+
 (defun slack-log-level-to-int (level)
   (let ((cell (cl-assoc level slack-log-levels)))
     (if cell (cdr cell)
@@ -131,6 +140,27 @@ When nil, the buffer grows without limit."
                        (> (buffer-size) slack-log-buffer-max))
               (goto-char (- (point-max) slack-log-buffer-max))
               (delete-region (point-min) (line-beginning-position 2)))))))))
+
+(defun slack-log-mark-request (room team ts)
+  "Log that ROOM of TEAM is about to be marked as read up to TS."
+  (let ((calls nil))
+    (mapbacktrace (lambda (_evaluated function _arguments _flags)
+                    (push (cond ((symbolp function) function)
+                                ((consp function) (car function))
+                                (t (type-of function)))
+                          calls)))
+    (with-current-buffer (get-buffer-create "*slack-mark-log*")
+      (buffer-disable-undo)
+      (goto-char (point-max))
+      (insert (format "[%s] %s: %s (%s) up to %s, from a timer: %s\n  command %S, before it %S\n  calls %S\n\n"
+                      (format-time-string "%F %T.%3N")
+                      (slack-team-name team)
+                      (ignore-errors (slack-room-name room team))
+                      (oref room id)
+                      ts
+                      (if (memq 'timer-event-handler calls) "yes" "no")
+                      this-command last-command
+                      (cdr (memq 'slack-log-mark-request (nreverse calls))))))))
 
 (defun slack-log-buffer-name (team)
   (format "%s*slack-log: %s*"

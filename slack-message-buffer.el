@@ -1113,6 +1113,16 @@ Provide SUCCESS-CALLBACK to run some action after displaying."
                   (oref this files))
           (slack-message-user-ids this)))
 
+(defun slack-buffer-mark-read ()
+  "Mark the conversation or thread of this buffer as read, wherever point is.
+`slack-message-update-mark' marks it as read up to point."
+  (interactive)
+  (let ((ts (and slack-current-buffer
+                 (slack-buffer-latest-ts slack-current-buffer))))
+    (if (or (null ts) (equal ts "0"))
+        (user-error "No conversation to mark as read here")
+      (slack-buffer-update-mark-request slack-current-buffer ts))))
+
 (defun slack-message-update-mark ()
   "Update Channel's last-read marker to this message."
   (interactive)
