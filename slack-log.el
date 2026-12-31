@@ -63,6 +63,25 @@ One of 'info, 'debug"
 
 
 
+(defcustom slack-log-hide-buffers nil
+  "Whether the log buffers have names that buffer lists leave out.
+`slack-log-open-buffer' and `slack-log-open-event-buffer' still open
+them."
+  :type 'boolean
+  :group 'slack)
+
+(defcustom slack-log-entry-max nil
+  "Characters of a log entry to keep, or nil to keep it whole.
+A failed request logs its whole response, which can be megabytes."
+  :type '(choice (const :tag "Whole entries" nil) natnum)
+  :group 'slack)
+
+(defcustom slack-log-buffer-max nil
+  "Characters the log buffer of a team keeps, its newest whole lines.
+When nil, the buffer grows without limit."
+  :type '(choice (const :tag "No limit" nil) natnum)
+  :group 'slack)
+
 (defun slack-log-level-to-int (level)
   (let ((cell (cl-assoc level slack-log-levels)))
     (if cell (cdr cell)
@@ -87,6 +106,12 @@ One of 'info, 'debug"
                          (logger slack-log-logger)
                          (level 'debug))
   "LEVEL is one of 'trace, 'debug, 'info, 'warn, 'error"
+  (when (and slack-log-entry-max
+             (stringp msg)
+             (> (length msg) slack-log-entry-max))
+    (setq msg (format "%s… [%d more characters]"
+                      (substring msg 0 slack-log-entry-max)
+                      (- (length msg) slack-log-entry-max))))
   (when (functionp logger)
     (funcall logger msg level team))
   (when (slack-log--should-log? level)
@@ -101,10 +126,16 @@ One of 'info, 'debug"
           (save-excursion
             (goto-char (point-max))
             (insert log)
-            (insert "\n")))))))
+            (insert "\n")
+            (when (and slack-log-buffer-max
+                       (> (buffer-size) slack-log-buffer-max))
+              (goto-char (- (point-max) slack-log-buffer-max))
+              (delete-region (point-min) (line-beginning-position 2)))))))))
 
 (defun slack-log-buffer-name (team)
-  (format "*slack-log: %s*" (slack-team-name team)))
+  (format "%s*slack-log: %s*"
+          (if slack-log-hide-buffers " " "")
+          (slack-team-name team)))
 
 (defun slack-log-set-level (level)
   "Set `slack-log-level' to LEVEL."
@@ -118,7 +149,9 @@ One of 'info, 'debug"
     (funcall slack-buffer-function (get-buffer-create (slack-log-buffer-name team)))))
 
 (defun slack-event-log-buffer-name (team)
-  (format "*slack-event-log: %s*" (slack-team-name team)))
+  (format "%s*slack-event-log: %s*"
+          (if slack-log-hide-buffers " " "")
+          (slack-team-name team)))
 
 (defun slack-log-websocket-payload (payload team &optional out)
   (let* ((bufname (slack-event-log-buffer-name team))
