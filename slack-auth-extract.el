@@ -444,7 +444,8 @@ uncompressed.  Returns a deduplicated list."
 
 (defun slack-auth-extract--validate (token cookie-header)
   "Verify TOKEN with COOKIE-HEADER against auth.test.
-Returns (TEAM-ID . URL) when the token is alive, nil otherwise."
+Returns (TEAM-ID URL ENTERPRISE-ID) when the token is alive, nil
+otherwise.  ENTERPRISE-ID is the organization of the team, if any."
   (-when-let (output (slack-auth-extract--stdout
                       (slack-auth-extract--call
                        "curl"
@@ -455,8 +456,10 @@ Returns (TEAM-ID . URL) when the token is alive, nil otherwise."
                              "https://slack.com/api/auth.test"))))
     (when (and (string-match-p "\"ok\":true" output)
                (string-match "\"team_id\":\"\\([TE][A-Z0-9]+\\)\"" output))
-      (cons (match-string 1 output)
+      (list (match-string 1 output)
             (and (string-match "\"url\":\"\\([^\"]*\\)\"" output)
+                 (match-string 1 output))
+            (and (string-match "\"enterprise_id\":\"\\(E[A-Z0-9]+\\)\"" output)
                  (match-string 1 output))))))
 
 ;;; Sources
@@ -502,9 +505,12 @@ companions."
                (-elem-index (car other) order))
            (--filter (member (car it) order) cookies))))
 
-(defun slack-auth-extract--from-store (kind)
+(defun slack-auth-extract--from-store (kind &optional team-id)
   "Extract and validate credentials from the client store for KIND.
-Returns a plist (:source :token :enterprise-token :cookie) or nil.
+Returns a plist (:source :token :enterprise-token :cookie :team-id
+:url) or nil.  A client signed in to several workspaces holds a token
+of each: take the one of TEAM-ID, or the first when TEAM-ID is nil,
+and the organization token of that same workspace.
 Note: the :cookie starts with the d cookie withot prefix to fit the requirement of the team.
 (it is a bit of a hack because d-s, lc, dbd and so on where added later when Slack restricted authentication cookies.)"
   (-when-let* ((dir (slack-auth-extract--app-dir kind))
@@ -520,46 +526,57 @@ Note: the :cookie starts with the d cookie withot prefix to fit the requirement 
                     "; "))
            (tokens (slack-auth-extract--scan-tokens
                     (expand-file-name "Local Storage/leveldb" dir)))
+           ;; both hold verdicts with their token in front
            (workspace nil)
-           (org nil))
+           (orgs nil))
       (dolist (token tokens)
-        (unless (and workspace org)
+        (unless (and workspace
+                     (or (null (nth 3 workspace))
+                         (--find (equal (nth 1 it) (nth 3 workspace)) orgs)))
           ;; HEADER starts with the bare d value (that is the form
           ;; `slack-team' expects), but auth.test still wants a
           ;; well-formed Cookie header, so put the d= prefix back.
           (-when-let (verdict (slack-auth-extract--validate
                                token (concat "d=" header)))
-            (let ((team-id (car verdict)))
+            (let ((id (car verdict)))
               (cond
-               ((string-prefix-p "T" team-id) (setq workspace token))
-               ((string-prefix-p "E" team-id) (setq org token)))))))
+               ((string-prefix-p "T" id)
+                (when (and (not workspace)
+                           (or (null team-id) (equal id team-id)))
+                  (setq workspace (cons token verdict))))
+               ((string-prefix-p "E" id)
+                (push (cons token verdict) orgs)))))))
       (when workspace
         (list :source (if (eq kind 'desktop) "Slack desktop app" "Chrome")
-              :token workspace
-              :enterprise-token org
-              :cookie header)))))
+              :token (car workspace)
+              :enterprise-token (and (nth 3 workspace)
+                                     (car (--find (equal (nth 1 it) (nth 3 workspace))
+                                                  orgs)))
+              :cookie header
+              :team-id (nth 1 workspace)
+              :url (nth 2 workspace))))))
 
-(defun slack-auth-extract-from-desktop ()
-  "Extract credentials from the Slack desktop app store.
+(defun slack-auth-extract-from-desktop (&optional team-id)
+  "Extract the credentials of TEAM-ID from the Slack desktop app store.
 See `slack-auth-extract-credentials' for the returned shape."
-  (slack-auth-extract--from-store 'desktop))
+  (slack-auth-extract--from-store 'desktop team-id))
 
-(defun slack-auth-extract-from-chrome ()
-  "Extract credentials from the Chrome store.
+(defun slack-auth-extract-from-chrome (&optional team-id)
+  "Extract the credentials of TEAM-ID from the Chrome store.
 See `slack-auth-extract-credentials' for the returned shape."
-  (slack-auth-extract--from-store 'chrome))
+  (slack-auth-extract--from-store 'chrome team-id))
 
-(defun slack-auth-extract-credentials ()
+(defun slack-auth-extract-credentials (&optional team-id)
   "Extract Slack credentials from the local clients.
 Tries the Slack desktop app first (its d cookie is not DBSC-bound
 and does not rotate), then Chrome (whose DBSC-bound session needs
 the d and dbd cookies and only bridges until Chrome's next dbd
 rotation).  Returns a plist (:source :token :enterprise-token
-:cookie) where :cookie is a registered cookie string for
-`slack-team', or nil when no source yields a validated workspace
-token."
-  (or (ignore-errors (slack-auth-extract-from-desktop))
-      (ignore-errors (slack-auth-extract-from-chrome))))
+:cookie :team-id :url) where :cookie is a registered cookie string
+for `slack-team', or nil when no source yields a validated workspace
+token.  With TEAM-ID, only the tokens of that workspace count."
+  (or (ignore-errors (slack-auth-extract-from-desktop team-id))
+      (ignore-errors (slack-auth-extract-from-chrome team-id))))
 
 (provide 'slack-auth-extract)
 ;;; slack-auth-extract.el ends here

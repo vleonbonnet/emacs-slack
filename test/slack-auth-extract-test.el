@@ -307,6 +307,45 @@ M130 domain-hash prefix stripped.  Encrypted with openssl itself."
       ;; cookie must carry its name even though :cookie does not.
       (should (equal validated-headers '("d=xoxd-; d-s=123"))))))
 
+(defun slack-auth-extract-test--from-app (tokens &optional team-id)
+  "The credentials of TEAM-ID found in an app holding TOKENS.
+TOKENS maps each token to the JSON fields auth.test answers for it.
+As Slack does, the stub refuses a session cookie without its name, d."
+  (cl-letf (((symbol-function 'slack-auth-extract--app-dir) (lambda (_kind) "/nonexistent/"))
+            ((symbol-function 'slack-auth-extract--store-password) (lambda (_kind) "stub"))
+            ((symbol-function 'slack-auth-extract--read-cookies)
+             (lambda (_dir _password) '(("lc" . "2") ("d" . "d-stub") ("d-s" . "1"))))
+            ((symbol-function 'slack-auth-extract--scan-tokens)
+             (lambda (_dir) (mapcar #'car tokens)))
+            ((symbol-function 'slack-auth-extract--stdout) #'identity)
+            ((symbol-function 'slack-auth-extract--call)
+             (lambda (_program args)
+               (let ((token (--some (and (string-prefix-p "Authorization: Bearer " it)
+                                         (string-remove-prefix "Authorization: Bearer " it))
+                                    args)))
+                 (if (member "Cookie: d=d-stub; d-s=1; lc=2" args)
+                     (format "{\"ok\":true,%s}" (cdr (assoc token tokens)))
+                   "{\"ok\":false,\"error\":\"invalid_auth\"}")))))
+    (slack-auth-extract--from-store 'desktop team-id)))
+
+(ert-deftest slack-test-auth-extract-token-of-the-team ()
+  "A team gets its own token and that of its organization, whatever the app lists first."
+  (let ((tokens '(("xoxc-other" . "\"team_id\":\"T11111\",\"url\":\"https://other.slack.com/\"")
+                  ("xoxc-other-org" . "\"team_id\":\"E11111\"")
+                  ("xoxc-org" . "\"team_id\":\"E99999\"")
+                  ("xoxc-mine" . "\"team_id\":\"T99999\",\"enterprise_id\":\"E99999\""))))
+    (let ((found (slack-auth-extract-test--from-app tokens "T99999")))
+      (should (equal (plist-get found :token) "xoxc-mine"))
+      (should (equal (plist-get found :enterprise-token) "xoxc-org"))
+      (should (equal (plist-get found :team-id) "T99999")))
+    (should-not (slack-auth-extract-test--from-app tokens "T00000"))
+    ;; without a team, the first workspace, which belongs to no organization
+    (let ((found (slack-auth-extract-test--from-app tokens)))
+      (should (equal (plist-get found :token) "xoxc-other"))
+      (should-not (plist-get found :enterprise-token))
+      (should (equal (plist-get found :url) "https://other.slack.com/"))
+      (should (equal (plist-get found :cookie) "d-stub; d-s=1; lc=2")))))
+
 ;;; Live extraction (opt-in only)
 ;; Set SLACK_LIVE_TEST=1 to run against the local Slack desktop app and
 ;; Chrome stores on this machine.  The assertions deliberately only

@@ -214,8 +214,8 @@ You can add it to append custom instructions that depend on context.")
   "Function run with the credentials extracted by `slack-refresh-token'.
 It is called with one argument, the plist returned by
 `slack-auth-extract-credentials' with the keys :source, :token,
-:enterprise-token and :cookie, after the values have been applied
-to the team.  Use it for side effects such as persisting the
+:enterprise-token, :cookie, :team-id and :url, after the values have
+been applied to the team.  Use it for side effects such as persisting the
 values so the next session picks them up, for example into
 auth-source.  When nil, the extracted credentials are only applied
 to the running team."
@@ -346,7 +346,10 @@ when that fails, fall back to showing
   (interactive)
   (message "Deleting %s to clear old Slack cookies" (request--curl-cookie-jar))
   (delete-file (request--curl-cookie-jar))
-  (-if-let (creds (slack-auth-extract-credentials))
+  (-if-let (creds (slack-auth-extract-credentials
+                   (and slack-current-team
+                        (slot-boundp slack-current-team 'id)
+                        (oref slack-current-team id))))
       (let ((token (plist-get creds :token))
             (cookie (plist-get creds :cookie))
             (enterprise-token (plist-get creds :enterprise-token))
