@@ -445,6 +445,19 @@ never looks at that message."
   (let ((from (point)))
     (< (lui-backward-message) from)))
 
+(defun slack-buffer-replace-message-at-point (text)
+  "Replace the message at point with TEXT."
+  (let* ((ts (get-text-property (point) 'ts))
+         ;; `lui-replace-message' only keeps the text of the time stamp,
+         ;; which gets old when it is relative.  Files have an id as `ts'.
+         (relative (and (bound-and-true-p slack-relative-time-mode)
+                        (stringp ts)
+                        (string-match-p "\\`[0-9]+\\.[0-9]+\\'" ts)))
+         (lui-time-stamp-time (if relative (slack-ts-to-time ts) lui-time-stamp-time))
+         (lui-time-stamp-only-when-changed-p (and (not relative)
+                                                  lui-time-stamp-only-when-changed-p)))
+    (lui-replace-message text)))
+
 (defun slack-buffer-replace-text (text predicate)
   "Replace with TEXT the messages where PREDICATE returns non-nil.
 Unlike `lui-replace', this reaches the message at the start of the
@@ -453,7 +466,7 @@ buffer, such as the first message of a thread."
     (goto-char (point-max))
     (while (slack-buffer-backward-message)
       (when (funcall predicate)
-        (lui-replace-message text)))))
+        (slack-buffer-replace-message-at-point text)))))
 
 (cl-defmethod slack-buffer-replace ((this slack-buffer) message)
   (let ((team (slack-buffer-team this)))

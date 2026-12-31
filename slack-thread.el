@@ -34,6 +34,8 @@
 (require 'slack-request)
 (require 'slack-conversations)
 
+(declare-function slack-relative-time-thread-link "slack-relative-time" (label latest))
+
 (defvar slack-message-thread-status-keymap)
 (defconst slack-subscriptions-thread-add-url "https://slack.com/api/subscriptions.thread.add")
 (defconst slack-subscriptions-thread-remove-url "https://slack.com/api/subscriptions.thread.remove")
@@ -82,9 +84,11 @@ Any other non-nil value: send to the room."
                            (if (<= 2 count) "replies" "reply")
                            " from "
                            usernames)))
-        (propertize text
-                    'face '(:underline t)
-                    'keymap slack-message-thread-status-keymap))
+        (if (bound-and-true-p slack-relative-time-mode)
+            (slack-relative-time-thread-link text (oref m latest-reply))
+          (propertize text
+                      'face '(:underline t)
+                      'keymap slack-message-thread-status-keymap)))
     ""))
 
 (cl-defmethod slack-thread-create ((m slack-message) &optional payload)

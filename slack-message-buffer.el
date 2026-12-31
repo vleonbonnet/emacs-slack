@@ -856,7 +856,7 @@ history sitting under a gap marker."
                   (when beg
                     (delete-region beg (point))))))
 
-            (lui-replace-message text)
+            (slack-buffer-replace-message-at-point text)
             (let ((inhibit-read-only t)
                   (end (next-single-property-change
                         (point) 'lui-message-id)))
