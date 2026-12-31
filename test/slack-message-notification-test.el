@@ -118,6 +118,38 @@
       (should (equal reply-ts (slack-ts visible-message)))
       (should (equal thread-ts (slack-thread-ts visible-message))))))
 
+(ert-deftest slack-test-message-replied-root-does-not-mark-the-channel-unread ()
+  "A message_replied event with the thread root leaves the channel read.
+The root is a message of the channel, so taking it for a new one would
+mark the channel unread and count its mention again on every reply."
+  (slack-test-setup
+    (let* ((thread-ts "1700000000.000001")
+           (root (list :type "message"
+                       :ts thread-ts
+                       :thread_ts thread-ts
+                       :channel (oref channel id)
+                       :user "U11111"
+                       :text "Hello <@U38383838>"))
+           (event (slack-create-message-event
+                   (list :type "message"
+                         :subtype "message_replied"
+                         :channel (oref channel id)
+                         :message root)))
+           (updated 0))
+      (oset team self (list :id "U38383838" :name "test-user"))
+      (oset team counts
+            (make-instance 'slack-counts
+                           :threads (make-instance 'slack-counts-threads)
+                           :channels (list (make-instance 'slack-counts-conversation
+                                                          :id (oref channel id)))))
+      (cl-letf (((symbol-function 'slack-update-modeline)
+                 (lambda () (cl-incf updated))))
+        (slack-message-event-update-modeline
+         event (slack-message-create root team channel) team))
+      (should (= updated 1))
+      (should-not (slack-room-has-unread-p channel team))
+      (should (= 0 (slack-room-mention-count channel team))))))
+
 (ert-deftest slack-test-message-replied-does-not-notify-own-reply ()
   "A reply authored by the current user never produces an alert."
   (slack-test-setup

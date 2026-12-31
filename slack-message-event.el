@@ -26,6 +26,7 @@
 
 (require 'eieio)
 (require 'slack-util)
+(require 'dash)
 (require 'slack-event)
 (require 'slack-create-message)
 (require 'slack-message-buffer)
@@ -229,9 +230,12 @@ A message sent from another client never goes through
         (slack-update-modeline))))
 
 (cl-defmethod slack-message-event-update-modeline
-    ((this slack-message-replied-event) parent team)
-  (cl-call-next-method this (or (slack-message-event-reply this team) parent)
-                       team))
+    ((this slack-message-replied-event) _parent team)
+  ;; Slack mostly sends the thread root here, with its new reply count.
+  ;; It is no new message: the reply comes in an event of its own.
+  (-if-let (reply (slack-message-event-reply this team))
+      (cl-call-next-method this reply team)
+    (slack-update-modeline)))
 
 (cl-defmethod slack-message-event-update-modeline ((_this slack-message-changed-event) _message _team)
   (slack-update-modeline))
