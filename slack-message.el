@@ -188,16 +188,17 @@
     (unless (slack-string-blankp sender-id)
       (push sender-id result))
 
+    ;; the messages of bots can hold empty blocks and elements
     (when (oref this blocks)
-      (dolist (bl (oref this blocks))
+      (dolist (bl (remq nil (oref this blocks)))
         (let ((class-name (eieio-object-class-name bl)))
           (when (eq class-name 'slack-section-layout-block)
             (push (oref bl text) texts)
-            (dolist (el (oref bl fields))
+            (dolist (el (remq nil (oref bl fields)))
               (push (oref el text) texts)))
 
           (when  (eq class-name 'slack-context-layout-block)
-            (dolist (el (oref bl elements))
+            (dolist (el (remq nil (oref bl elements)))
               (when (eq (eieio-object-class-name el)
                         'slack-text-message-composition-object)
                 (push (oref el text)
@@ -205,7 +206,7 @@
 
           (when (eq (eieio-object-class-name bl)
                     'slack-rich-text-block)
-            (dolist (el (oref bl elements))
+            (dolist (el (remq nil (oref bl elements)))
               (when (or (eq (eieio-object-class-name el)
                             'slack-rich-text-section)
                         (eq (eieio-object-class-name el)
@@ -214,7 +215,7 @@
                             'slack-rich-text-quote)
                         (eq (eieio-object-class-name el)
                             'slack-rich-text-block-element))
-                (dolist (el (oref el elements))
+                (dolist (el (remq nil (oref el elements)))
                   (when (eq (eieio-object-class-name el)
                             'slack-rich-text-text-element)
                     (push (oref el text) texts))

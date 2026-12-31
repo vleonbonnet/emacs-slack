@@ -118,4 +118,28 @@ at the requested timestamp, which Slack resolves to the reply itself."
                                           (lambda (m) (setq result m))))
       (should (string= ts (slack-ts result))))))
 
+;; Slack sends the messages of some bots with null blocks and elements.
+
+(ert-deftest slack-message-test-user-ids-skip-empty-blocks ()
+  "Empty blocks and elements are passed over when collecting the users of a message."
+  (let ((message (make-instance 'slack-user-message :text "" :user "U11111")))
+    (oset message blocks
+          (list nil
+                (slack-create-layout-block
+                 '(:type "context" :block_id "b1"
+                   :elements (nil (:type "mrkdwn" :text "<@U22222>"))))
+                (make-instance 'slack-rich-text-block
+                               :elements (list nil
+                                               (make-instance 'slack-rich-text-section
+                                                              :elements '(nil))))))
+    (should (member "U22222" (slack-message-user-ids message)))))
+
+(ert-deftest slack-message-test-context-block-drops-empty-elements ()
+  "A context block holds only the elements it can show."
+  (let ((block (slack-create-layout-block
+                '(:type "context" :block_id "b1"
+                  :elements (nil (:type "mrkdwn" :text "kept"))))))
+    (should (= 1 (length (oref block elements))))
+    (should (string-search "kept" (slack-block-to-string block '(:team nil))))))
+
 ;;; slack-message-test.el ends here

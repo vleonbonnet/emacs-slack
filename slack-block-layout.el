@@ -253,11 +253,12 @@
 
 (defun slack-create-context-layout-block (payload)
   (make-instance 'slack-context-layout-block
-                 :elements (mapcar #'(lambda (e)
-                                       (or (if (string= "image" (plist-get e :type))
-                                               (slack-create-block-element e (plist-get payload :block_id))
-                                             (slack-create-text-message-composition-object  e))))
-                                   (plist-get payload :elements))
+                 :elements (delq nil
+                                 (mapcar #'(lambda (e)
+                                             (or (if (string= "image" (plist-get e :type))
+                                                     (slack-create-block-element e (plist-get payload :block_id))
+                                                   (slack-create-text-message-composition-object  e))))
+                                         (plist-get payload :elements)))
                  :block_id (plist-get payload :block_id)))
 
 (cl-defmethod slack-block-to-string ((this slack-context-layout-block) &optional _option)
