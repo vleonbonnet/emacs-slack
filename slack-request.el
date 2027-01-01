@@ -415,6 +415,16 @@ A request to be sent again later has no response yet."
                          (length new-queue))
                  team :level 'debug))))
 
+;; An image address in a message can name any host.
+(defun slack-url-host-p (url)
+  "Return non-nil when URL is on a host of Slack.
+A host that only has slack in its name, such as slack.example.com, is
+not one."
+  (let ((host (url-host (url-generic-parse-url url))))
+    (and host
+         (string-match-p "\\(?:\\`\\|\\.\\)slack\\(?:-edge\\|-files\\|-gov\\)?\\.com\\'"
+                         (downcase host)))))
+
 (cl-defun slack-url-copy-file (url newname team &key (success nil) (error nil) (sync nil) (token nil) (cookie nil))
   (when (slack-download-limit-reached-p url team)
     (cl-return-from slack-url-copy-file nil))
